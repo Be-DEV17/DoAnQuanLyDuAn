@@ -175,8 +175,3 @@ docker compose up --build -d
 
 ---
 
-## 6. Quy trình làm việc trên GitHub của nhóm
-- **Nhánh gốc bảo vệ:** `main`, `Develop` — **không chỉnh sửa và không push trực tiếp**.
-- **Quy ước đặt tên nhánh:** `feature/<ten>-tech-<chuc-nang>` (tạo mới từ `Develop`).
-- **Pull Request:** luôn chọn `base: Develop ← compare: feature/<ten>-tech-<chuc-nang>`, tiêu đề `[TECH] <Tên> - <Chức năng>`, kiểm tra Build/Test/Conflict trước khi gửi link PR vào nhóm.
-- **Không tự merge:** sau khi tạo PR, gửi link vào nhóm để `@Kiet` kiểm tra trước và `@Thang` thực hiện merge vào `Develop`.
