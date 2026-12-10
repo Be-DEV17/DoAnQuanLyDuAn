@@ -1,0 +1,32 @@
+# Java / Maven
+target/
+*.jar
+*.war
+*.class
+.mvn/timing.properties
+!.mvn/wrapper/maven-wrapper.jar
+
+# Frontend / Node (nếu dùng công cụ hỗ trợ)
+node_modules/
+dist/
+build/
+
+# env & secrets (KHÔNG BAO GIỜ commit)
+.env
+.env.*
+!.env.example
+application-local.properties
+
+# logs / OS / IDE
+*.log
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.iml
+
+# test
+coverage/
+# office lock files
+~$*
