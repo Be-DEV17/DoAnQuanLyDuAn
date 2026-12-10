@@ -156,7 +156,7 @@ docker compose up --build -d
 - Backend API: `http://localhost:8085`
 - Health Check: `http://localhost:8085/api/health`
 - Swagger UI: `http://localhost:8085/swagger-ui/index.html`
-- PostgreSQL 16: `localhost:5435` (DB: `zenflow_yoga_v2`, user: `postgres`, pass: `postgres`)
+- PostgreSQL 16: `localhost:5435` (DB: `zenflow_yoga_v2`, user: `postgres`, pass: `kietbo4k`)
 
 ### Cách 2: Chạy trực tiếp bằng Maven (Java 17+)
 1. Tạo file môi trường:
