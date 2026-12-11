@@ -1,0 +1,94 @@
+package com.yogastudio.security;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yogastudio.common.ApiResponse;
+import com.yogastudio.common.RequestLoggingFilter;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+@Configuration
+@EnableWebSecurity
+@EnableMethodSecurity
+public class SecurityConfig {
+
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final RequestLoggingFilter requestLoggingFilter;
+    private final ObjectMapper objectMapper;
+
+    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
+                          RequestLoggingFilter requestLoggingFilter,
+                          ObjectMapper objectMapper) {
+        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.requestLoggingFilter = requestLoggingFilter;
+        this.objectMapper = objectMapper;
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        http
+            .csrf(AbstractHttpConfigurer::disable)
+            .cors(Customizer.withDefaults())
+            .headers(h -> h.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin))
+            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .exceptionHandling(ex -> ex
+                .authenticationEntryPoint((req, res, authEx) -> {
+                    res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    res.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                    res.setCharacterEncoding("UTF-8");
+                    objectMapper.writeValue(res.getWriter(), ApiResponse.error("Vui lòng đăng nhập để sử dụng tính năng này"));
+                })
+                .accessDeniedHandler((req, res, deniedEx) -> {
+                    res.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    res.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                    res.setCharacterEncoding("UTF-8");
+                    objectMapper.writeValue(res.getWriter(), ApiResponse.error("Bạn không có quyền truy cập chức năng này"));
+                })
+            )
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers("/", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**",
+                        "/h2-console/**", "/actuator/**", "/api/health").permitAll()
+                .requestMatchers("/api/auth/register", "/api/auth/login",
+                        "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
+                // Public CMS, Blog, Direct Classes, Schedules, Instructors & Promotions
+                .requestMatchers(HttpMethod.GET,
+                        "/api/site/**",
+                        "/api/posts/**",
+                        "/api/instructors/**",
+                        "/api/classes/**",
+                        "/api/schedules/**",
+                        "/api/promotions/active",
+                        "/api/promotions/preview").permitAll()
+                // Public Lead Forms: Consultation, 7-Day Free Course, Contact & Recruitment (SRS 2.4, 2.5, 2.7, 1.3.9)
+                .requestMatchers(HttpMethod.POST,
+                        "/api/leads/consultation",
+                        "/api/free-courses/7-days/register",
+                        "/api/contacts",
+                        "/api/recruitment/apply").permitAll()
+                .anyRequest().authenticated()
+            )
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(requestLoggingFilter, JwtAuthenticationFilter.class);
+
+        return http.build();
+    }
+}
