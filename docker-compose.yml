@@ -1,0 +1,47 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: zenflow-yoga-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: zenflow_yoga_v2
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports:
+      - "${PG_HOST_PORT:-5435}:5432"
+    volumes:
+      - pgdata_v2:/var/lib/postgresql/data
+      - ./database/schema/001_create_tables.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./database/migrations/002_add_indexes_and_views.sql:/docker-entrypoint-initdb.d/02_migrations.sql:ro
+      - ./database/seeds/001_seed_data.sql:/docker-entrypoint-initdb.d/03_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d zenflow_yoga_v2"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: zenflow-yoga-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8080
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: zenflow_yoga_v2
+      DB_USER: postgres
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      JWT_SECRET: ${JWT_SECRET:-zenflow-yoga-super-secret-jwt-key-2026-change-in-production}
+      CORS_ORIGINS: http://localhost:5500,http://127.0.0.1:5500,http://localhost:3000,http://localhost:5173,http://localhost:8080,http://localhost:8085
+      PAYMENT_GATEWAY_SECRET: ${PAYMENT_GATEWAY_SECRET:-yoga-gateway-hmac-secret-2026}
+      VIDEO_SIGNING_SECRET: ${VIDEO_SIGNING_SECRET:-yoga-video-token-signing-secret-2026}
+    ports:
+      - "${BACKEND_HOST_PORT:-8085}:8080"
+
+volumes:
+  pgdata_v2:
