@@ -2,6 +2,7 @@ package com.yogastudio.modules.cms;
 
 import com.yogastudio.common.ApiResponse;
 import com.yogastudio.modules.catalog.CatalogService;
+import com.yogastudio.modules.lms.CourseService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
@@ -17,10 +18,12 @@ public class CmsController {
 
     private final CmsService cmsService;
     private final CatalogService catalogService;
+    private final CourseService courseService;
 
-    public CmsController(CmsService cmsService, CatalogService catalogService) {
+    public CmsController(CmsService cmsService, CatalogService catalogService, CourseService courseService) {
         this.cmsService = cmsService;
         this.catalogService = catalogService;
+        this.courseService = courseService;
     }
 
     @GetMapping("/site/home")
@@ -29,22 +32,22 @@ public class CmsController {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("heroAndHighlights", cmsService.listPublishedPages("HOME"));
         data.put("aboutSections", cmsService.listPublishedPages("ABOUT"));
-        data.put("visionAndMission", cmsService.listPublishedPages("VISION_MISSION"));
         data.put("services", cmsService.listPublishedPages("SERVICE"));
         data.put("featuredClasses", catalogService.listPublicClasses(null, null, null, null));
+        data.put("featuredOnlineCourses", courseService.listPublicCourses(null, null));
         data.put("instructors", catalogService.listActiveInstructors());
         data.put("latestPosts", cmsService.listPublishedPosts(null, null).stream().limit(6).toList());
         return ApiResponse.ok(data);
     }
 
     @GetMapping("/site/pages")
-    @Operation(summary = "Xem danh sách trang nội dung công khai theo sectionType")
+    @Operation(summary = "Xem danh sách trang nội dung công khai theo sectionType (ABOUT/VISION_MISSION/FOUNDER/HISTORY/SERVICE/COMMUNITY/RECRUITMENT)")
     public ApiResponse<List<SiteContent>> listPublishedPages(@RequestParam(required = false) String sectionType) {
         return ApiResponse.ok(cmsService.listPublishedPages(sectionType));
     }
 
     @GetMapping("/site/pages/{pageKey}")
-    @Operation(summary = "Xem chi tiết một trang giới thiệu / dịch vụ / tuyển dụng đã xuất bản (trả 404 nếu DRAFT)")
+    @Operation(summary = "Xem chi tiết một trang giới thiệu / dịch vụ / tuyển dụng đã xuất bản (SRS 2.1)")
     public ApiResponse<SiteContent> getPublishedPage(@PathVariable String pageKey) {
         return ApiResponse.ok(cmsService.getPublishedPage(pageKey));
     }

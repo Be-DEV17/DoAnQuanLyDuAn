@@ -69,7 +69,7 @@ public class SecurityConfig {
                         "/h2-console/**", "/actuator/**", "/api/health").permitAll()
                 .requestMatchers("/api/auth/register", "/api/auth/login",
                         "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
-                // Public CMS, Blog, Direct Classes, Schedules, Instructors & Promotions
+                // Public CMS, Blog, Classes, Schedules, Instructors, Promotions & Online Courses Catalog
                 .requestMatchers(HttpMethod.GET,
                         "/api/site/**",
                         "/api/posts/**",
@@ -77,8 +77,10 @@ public class SecurityConfig {
                         "/api/classes/**",
                         "/api/schedules/**",
                         "/api/promotions/active",
-                        "/api/promotions/preview").permitAll()
-                // Public Lead Forms: Consultation, 7-Day Free Course, Contact & Recruitment (SRS 2.4, 2.5, 2.7, 1.3.9)
+                        "/api/promotions/preview",
+                        "/api/courses",
+                        "/api/courses/*").permitAll()
+                // Public Lead Forms
                 .requestMatchers(HttpMethod.POST,
                         "/api/leads/consultation",
                         "/api/free-courses/7-days/register",
