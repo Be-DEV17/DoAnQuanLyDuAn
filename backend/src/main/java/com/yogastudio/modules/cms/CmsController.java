@@ -1,6 +1,7 @@
 package com.yogastudio.modules.cms;
 
 import com.yogastudio.common.ApiResponse;
+import com.yogastudio.modules.catalog.CatalogService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
@@ -15,9 +16,11 @@ import java.util.Map;
 public class CmsController {
 
     private final CmsService cmsService;
+    private final CatalogService catalogService;
 
-    public CmsController(CmsService cmsService) {
+    public CmsController(CmsService cmsService, CatalogService catalogService) {
         this.cmsService = cmsService;
+        this.catalogService = catalogService;
     }
 
     @GetMapping("/site/home")
@@ -28,18 +31,20 @@ public class CmsController {
         data.put("aboutSections", cmsService.listPublishedPages("ABOUT"));
         data.put("visionAndMission", cmsService.listPublishedPages("VISION_MISSION"));
         data.put("services", cmsService.listPublishedPages("SERVICE"));
+        data.put("featuredClasses", catalogService.listPublicClasses(null, null, null, null));
+        data.put("instructors", catalogService.listActiveInstructors());
         data.put("latestPosts", cmsService.listPublishedPosts(null, null).stream().limit(6).toList());
         return ApiResponse.ok(data);
     }
 
     @GetMapping("/site/pages")
-    @Operation(summary = "Xem danh sách trang nội dung công khai theo sectionType (ABOUT/VISION_MISSION/FOUNDER/HISTORY/SERVICE/COMMUNITY/RECRUITMENT)")
+    @Operation(summary = "Xem danh sách trang nội dung công khai theo sectionType")
     public ApiResponse<List<SiteContent>> listPublishedPages(@RequestParam(required = false) String sectionType) {
         return ApiResponse.ok(cmsService.listPublishedPages(sectionType));
     }
 
     @GetMapping("/site/pages/{pageKey}")
-    @Operation(summary = "Xem chi tiết một trang giới thiệu / dịch vụ / tuyển dụng đã xuất bản (trả 404 nếu DRAFT) (SRS 2.1)")
+    @Operation(summary = "Xem chi tiết một trang giới thiệu / dịch vụ / tuyển dụng đã xuất bản (trả 404 nếu DRAFT)")
     public ApiResponse<SiteContent> getPublishedPage(@PathVariable String pageKey) {
         return ApiResponse.ok(cmsService.getPublishedPage(pageKey));
     }

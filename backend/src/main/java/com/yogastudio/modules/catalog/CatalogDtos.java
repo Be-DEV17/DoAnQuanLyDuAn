@@ -1,0 +1,119 @@
+package com.yogastudio.modules.catalog;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
+
+public class CatalogDtos {
+
+    public record YogaClassDto(
+            Long id, String code, String name, String category, String level,
+            String targetAudience, String learningFormat, Integer durationMinutes,
+            BigDecimal fee, boolean contactForPrice, String priceDisplay,
+            String description, String content, String publishStatus, boolean acceptingEnrollment,
+            Long instructorId, String instructorName, Long version
+    ) {
+        public static YogaClassDto from(YogaClass c) {
+            boolean contactPrice = Boolean.TRUE.equals(c.getContactForPrice()) || c.getFee() == null;
+            String display = contactPrice ? "Liên hệ" : c.getFee().stripTrailingZeros().toPlainString() + " VND";
+            boolean accepting = "PUBLISHED".equalsIgnoreCase(c.getPublishStatus());
+            return new YogaClassDto(
+                    c.getId(), c.getCode(), c.getName(), c.getCategory(), c.getLevel(),
+                    c.getTargetAudience(), c.getLearningFormat(), c.getDurationMinutes(),
+                    contactPrice ? null : c.getFee(), contactPrice, display,
+                    c.getDescription(), c.getContent(), c.getPublishStatus(), accepting,
+                    c.getInstructor() != null ? c.getInstructor().getId() : null,
+                    c.getInstructor() != null ? c.getInstructor().getFullName() : null,
+                    c.getVersion()
+            );
+        }
+    }
+
+    public record ScheduleDto(
+            Long id, Long classId, String classCode, String className, String category, String level,
+            Long instructorId, String instructorName, LocalDate scheduleDate,
+            LocalTime startTime, LocalTime endTime, String location, String learningFormat,
+            Integer capacity, Integer enrolledCount, int availableSlots,
+            String status, String note, Long version
+    ) {
+        public static ScheduleDto from(ClassSchedule s) {
+            String effectiveStatus = s.getStatus();
+            if ("OPEN".equalsIgnoreCase(effectiveStatus) && s.getScheduleDate().isBefore(LocalDate.now())) {
+                effectiveStatus = "EXPIRED";
+            } else if ("OPEN".equalsIgnoreCase(effectiveStatus) && s.getAvailableSlots() <= 0) {
+                effectiveStatus = "FULL";
+            }
+            return new ScheduleDto(
+                    s.getId(),
+                    s.getYogaClass().getId(), s.getYogaClass().getCode(), s.getYogaClass().getName(),
+                    s.getYogaClass().getCategory(), s.getYogaClass().getLevel(),
+                    s.getInstructor() != null ? s.getInstructor().getId() : null,
+                    s.getInstructor() != null ? s.getInstructor().getFullName() : null,
+                    s.getScheduleDate(), s.getStartTime(), s.getEndTime(),
+                    s.getLocation(), s.getLearningFormat(),
+                    s.getCapacity(), s.getEnrolledCount(), s.getAvailableSlots(),
+                    effectiveStatus, s.getNote(), s.getVersion()
+            );
+        }
+    }
+
+    public record InstructorRequest(
+            @NotBlank(message = "Tên HLV không được để trống") String fullName,
+            String title,
+            String level,
+            @NotBlank(message = "Chuyên môn không được để trống") String specialty,
+            Integer experienceYears,
+            String bio,
+            String avatarUrl,
+            Boolean active,
+            Long version
+    ) {}
+
+    public record YogaClassRequest(
+            @NotBlank(message = "Mã lớp không được để trống") String code,
+            @NotBlank(message = "Tên lớp không được để trống") String name,
+            @NotBlank(message = "Danh mục không được để trống") String category,
+            @NotBlank(message = "Trình độ không được để trống") String level,
+            String targetAudience,
+            String learningFormat,
+            Integer durationMinutes,
+            BigDecimal fee,
+            Boolean contactForPrice,
+            String description,
+            String content,
+            Long instructorId,
+            String publishStatus,
+            Long version
+    ) {}
+
+    public record ScheduleRequest(
+            @NotNull(message = "classId không được để trống") Long classId,
+            Long instructorId,
+            @NotNull(message = "Ngày học không được để trống") LocalDate scheduleDate,
+            @NotNull(message = "Giờ bắt đầu không được để trống") LocalTime startTime,
+            @NotNull(message = "Giờ kết thúc không được để trống") LocalTime endTime,
+            @NotBlank(message = "Địa điểm không được để trống") String location,
+            String learningFormat,
+            Integer capacity,
+            Integer enrolledCount,
+            String status,
+            String note,
+            Long version
+    ) {}
+
+    public record PromotionRequest(
+            @NotBlank(message = "Mã khuyến mãi không được để trống") String code,
+            @NotBlank(message = "Tiêu đề khuyến mãi không được để trống") String title,
+            String description,
+            String discountType,
+            @NotNull(message = "Giá trị giảm không được để trống") BigDecimal discountValue,
+            BigDecimal minOrderAmount,
+            Integer maxUses,
+            Long applicableCourseId,
+            @NotNull(message = "Ngày bắt đầu không được để trống") LocalDate validFrom,
+            @NotNull(message = "Ngày kết thúc không được để trống") LocalDate validUntil,
+            Boolean active
+    ) {}
+}
