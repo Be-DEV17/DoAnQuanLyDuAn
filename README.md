@@ -66,4 +66,3 @@ Nhánh cuối cùng hoàn thiện trọn vẹn **Module Đặt mua Khóa học O
 - **Script khởi tạo PostgreSQL local:** `powershell -ExecutionPolicy Bypass -File .\scripts\init-db.ps1`
 - **Chạy Docker Compose:** `docker compose up --build -d`
 - **Chạy kiểm thử Maven:** `cd backend && mvn clean package`
-- **Lệnh khởi tạo CSDL lên PostgreSQL:** powershell -ExecutionPolicy Bypass -File d:\DoAnQuanLyDuAn\scripts\init-db.ps1
