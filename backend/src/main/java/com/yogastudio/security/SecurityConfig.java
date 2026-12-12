@@ -69,6 +69,8 @@ public class SecurityConfig {
                         "/h2-console/**", "/actuator/**", "/api/health").permitAll()
                 .requestMatchers("/api/auth/register", "/api/auth/login",
                         "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
+                // Public CMS & Blog/Videos (SRS 2.1, 2.6, 2.7)
+                .requestMatchers(HttpMethod.GET, "/api/site/**", "/api/posts/**").permitAll()
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
