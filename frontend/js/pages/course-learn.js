@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { requireAuth } from '../auth-state.js';
-import { mountLayout, escapeHtml, formatDate, formatDateTime, formatDuration, statusBadge, showToast } from '../ui.js';
+import { mountLayout, escapeHtml, formatDate, formatDateTime, formatDuration, formatModuleTitle, statusBadge, showToast } from '../ui.js';
 
 if (!requireAuth()) {
   throw new Error('Redirecting to login');
@@ -8,7 +8,9 @@ if (!requireAuth()) {
 
 mountLayout('learn');
 
-const courseId = new URLSearchParams(window.location.search).get('courseId');
+const qsParams = new URLSearchParams(window.location.search);
+const courseId = qsParams.get('courseId');
+const requestedLessonId = qsParams.get('lessonId');
 let curriculumData = null;
 let activeLessonId = null;
 let currentPlayback = null;
@@ -22,7 +24,7 @@ function renderCurriculum() {
   }
 
   host.innerHTML = modules.map((m, idx) => `
-    <div class="module-header">Chương ${idx + 1}: ${escapeHtml(m.title)}</div>
+    <div class="module-header">${escapeHtml(formatModuleTitle(m.title, idx))}</div>
     ${(m.lessons || []).map((ls) => `
       <button type="button" class="lesson-item ${String(ls.id) === String(activeLessonId) ? 'active' : ''}" data-lesson-id="${ls.id}">
         <span style="text-align:left;">
@@ -107,6 +109,11 @@ async function playLesson(lessonId) {
     completeBtn.classList.remove('hidden');
     completeBtn.disabled = pb.completed;
     completeBtn.textContent = pb.completed ? '✅ Đã hoàn thành bài học' : '✓ Đánh dấu hoàn thành bài học';
+
+    // Record real participation in lesson_progress so reviews & used-session tracking reflect actual attendance
+    if (!pb.completed && (!pb.lastWatchedSeconds || pb.lastWatchedSeconds === 0)) {
+      api.post(`/api/lessons/${lessonId}/progress`, { watchedSeconds: 10, completed: false }, { auth: true }).catch(() => {});
+    }
   } catch (err) {
     errBanner.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
     showToast(err.message, 'error');
@@ -161,8 +168,9 @@ async function init() {
     renderCurriculum();
 
     const firstLesson = curriculumData.modules?.[0]?.lessons?.[0];
-    if (firstLesson) {
-      playLesson(firstLesson.id);
+    const startLessonId = requestedLessonId || firstLesson?.id;
+    if (startLessonId) {
+      playLesson(startLessonId);
     }
   } catch (err) {
     document.getElementById('lms-error-banner').innerHTML = `

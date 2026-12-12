@@ -28,5 +28,8 @@ Thumbs.db
 
 # test
 coverage/
+# uploaded media files (local runtime storage)
+backend/uploads/
+uploads/
 # office lock files
 ~$*

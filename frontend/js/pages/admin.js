@@ -8,6 +8,7 @@ import {
   formatDate,
   formatDateTime,
   formatLabel,
+  resolveMediaUrl,
   statusBadge,
   exportToCsv,
   showToast
@@ -25,7 +26,7 @@ const ALL_TABS = [
   { id: 'leads', label: '📞 Chăm sóc Lead & Tư vấn', roles: ['CONSULTANT', 'ADMIN'] },
   { id: 'lms', label: '🎓 Khóa Online & Mã kích hoạt', roles: ['COURSE_MANAGER', 'ADMIN', 'ACCOUNTANT'] },
   { id: 'catalog', label: '📅 Lớp trực tiếp, Lịch & Ưu đãi', roles: ['COURSE_MANAGER', 'ADMIN'] },
-  { id: 'cms', label: '✍️ CMS & Blog/Video', roles: ['CONTENT_EDITOR', 'ADMIN'] },
+  { id: 'cms', label: '🎬 Blog, Video & CMS', roles: ['CONTENT_EDITOR', 'INSTRUCTOR', 'CONSULTANT', 'COURSE_MANAGER', 'ADMIN'] },
   { id: 'system', label: '🛡️ Tài khoản, 7 Vai trò & Audit', roles: ['ADMIN'] }
 ];
 
@@ -199,14 +200,50 @@ async function renderReportsTab(ws, fromDate = '', toDate = '') {
    TAB 2: ACCOUNTANT PAYMENT VERIFICATION & ORDERS / REFUNDS (SRS 2.13, 2.18)
    ========================================================================= */
 async function renderFinanceTab(ws) {
-  const [pendRes, ordRes] = await Promise.all([
+  const [pendRes, ordRes, cancelRes] = await Promise.all([
     api.get('/api/admin/payments/pending', { auth: true }),
-    api.get('/api/admin/orders', { auth: true })
+    api.get('/api/admin/orders', { auth: true }),
+    api.get('/api/admin/cancellation-requests', { auth: true }).catch(() => ({ data: [] }))
   ]);
   const pending = pendRes.data || [];
   const orders = ordRes.data || [];
+  const cancelRequests = cancelRes.data || [];
+  const pendingCancelCount = cancelRequests.filter((c) => c.requestStatus === 'PENDING_APPROVAL').length;
 
   ws.innerHTML = `
+    <h2 class="mb-sm">Yêu cầu Hủy gói & Hoàn tiền (${pendingCancelCount} chờ duyệt / ${cancelRequests.length} tổng)</h2>
+    <p class="text-sm text-muted mb-md">Phê duyệt yêu cầu hủy gói từ hội viên theo công thức khấu trừ đơn giá trung bình mỗi buổi đã dùng. Gói chỉ chuyển <strong>Đã hủy</strong> sau khi phê duyệt.</p>
+    <div class="table-wrap mb-lg">
+      <table class="data-table">
+        <thead>
+          <tr><th>Hội viên / Gói học</th><th>Buổi đã dùng</th><th>Đã thanh toán</th><th>Khấu trừ</th><th>Tiền hoàn</th><th>Trạng thái</th><th>Phê duyệt</th></tr>
+        </thead>
+        <tbody>
+          ${cancelRequests.length ? cancelRequests.map((cr) => `
+            <tr>
+              <td>
+                <strong>${escapeHtml(cr.studentName)}</strong> (${escapeHtml(cr.studentEmail)})<br>
+                <span class="text-xs text-muted">${escapeHtml(cr.courseTitle)} • Lý do: ${escapeHtml(cr.reason || '—')}</span>
+              </td>
+              <td><strong>${cr.usedSessions}/${cr.totalSessions}</strong><br><span class="text-xs text-muted">TB ${formatVnd(cr.unitPrice)}/buổi</span></td>
+              <td>${formatVnd(cr.paidAmount)}</td>
+              <td style="color:var(--color-danger);">-${formatVnd(cr.deductedAmount)}</td>
+              <td><strong style="color:var(--color-success);">${formatVnd(cr.refundAmount)}</strong></td>
+              <td>${statusBadge(cr.requestStatus)} ${statusBadge(cr.refundStatus)}</td>
+              <td>
+                ${cr.requestStatus === 'PENDING_APPROVAL' ? `
+                  <div class="flex gap-sm flex-wrap">
+                    <button type="button" class="btn btn-primary btn-sm" data-approve-cancel="${cr.id}">✓ Duyệt hủy & Hoàn</button>
+                    <button type="button" class="btn btn-danger btn-sm" data-reject-cancel="${cr.id}">Từ chối</button>
+                  </div>
+                ` : `<span class="text-xs text-muted">${escapeHtml(cr.reviewNote || 'Đã xử lý')}</span>`}
+              </td>
+            </tr>
+          `).join('') : `<tr><td colspan="7" class="text-center text-muted" style="padding:24px;">Chưa có yêu cầu hủy gói nào.</td></tr>`}
+        </tbody>
+      </table>
+    </div>
+
     <h2 class="mb-sm">Giao dịch chờ Kế toán đối soát (${pending.length})</h2>
     <p class="text-sm text-muted mb-md">Xác nhận thanh toán chuyển khoản/tiền mặt để cấp quyền học, hoặc từ chối / yêu cầu bổ sung chứng từ (SRS 2.13).</p>
 
@@ -264,6 +301,30 @@ async function renderFinanceTab(ws) {
       </table>
     </div>
   `;
+
+  ws.querySelectorAll('[data-approve-cancel]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const note = prompt('Ghi chú phê duyệt hủy gói & hoàn tiền:', 'Đã phê duyệt hủy gói và xử lý hoàn tiền đúng quy định');
+      if (note === null) return;
+      try {
+        await api.patch(`/api/admin/cancellation-requests/${btn.dataset.approveCancel}/approve`, { reviewNote: note }, { auth: true });
+        showToast('Đã phê duyệt hủy gói và cập nhật trạng thái hoàn tiền!', 'success');
+        renderFinanceTab(ws);
+      } catch (err) { showToast(err.message, 'error'); }
+    });
+  });
+
+  ws.querySelectorAll('[data-reject-cancel]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const note = prompt('Lý do từ chối yêu cầu hủy gói:', 'Chưa đủ điều kiện hủy gói theo chính sách');
+      if (!note) return;
+      try {
+        await api.patch(`/api/admin/cancellation-requests/${btn.dataset.rejectCancel}/reject`, { reviewNote: note }, { auth: true });
+        showToast('Đã từ chối yêu cầu hủy gói (gói giữ nguyên hiệu lực)', 'warning');
+        renderFinanceTab(ws);
+      } catch (err) { showToast(err.message, 'error'); }
+    });
+  });
 
   ws.querySelectorAll('[data-approve-pay]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -747,8 +808,9 @@ async function renderCatalogTab(ws) {
    TAB 6: CONTENT EDITOR — CMS & BLOG/VIDEO (SRS 2.17)
    ========================================================================= */
 async function renderCmsTab(ws) {
+  const canManageSiteContents = hasRole('CONTENT_EDITOR', 'ADMIN');
   const [siteRes, postRes] = await Promise.all([
-    api.get('/api/admin/site-contents', { auth: true }),
+    canManageSiteContents ? api.get('/api/admin/site-contents', { auth: true }) : Promise.resolve({ data: [] }),
     api.get('/api/admin/posts', { auth: true })
   ]);
   const contents = siteRes.data || [];
@@ -756,32 +818,51 @@ async function renderCmsTab(ws) {
 
   ws.innerHTML = `
     <div class="panel-card mb-lg">
-      <h3 class="mb-md">Đăng bài viết Blog / Video công khai mới</h3>
+      <h3 class="mb-sm">Đăng bài viết Blog & Tải lên Ảnh / Video (HLV, Nhân viên & Admin)</h3>
+      <p class="text-sm text-muted mb-md">Hỗ trợ tải trực tiếp tệp Ảnh bìa (JPG/PNG/WebP ≤ 10MB) và tệp Video bài tập (MP4/WebM ≤ 100MB) hoặc dán liên kết YouTube.</p>
       <form id="create-post-form">
         <div class="form-row">
-          <div class="form-group"><label class="form-label">Tiêu đề *</label><input class="form-control" name="title" required placeholder="5 tư thế Yoga giảm đau vai gáy"></div>
-          <div class="form-group"><label class="form-label">Slug *</label><input class="form-control" name="slug" required placeholder="5-tu-the-yoga-giam-dau-vai-gay"></div>
+          <div class="form-group"><label class="form-label">Tiêu đề *</label><input class="form-control" name="title" id="post-title-input" required placeholder="5 tư thế Yoga giảm đau vai gáy"></div>
+          <div class="form-group"><label class="form-label">Slug *</label><input class="form-control" name="slug" id="post-slug-input" required placeholder="5-tu-the-yoga-giam-dau-vai-gay"></div>
         </div>
         <div class="form-row">
           <div class="form-group"><label class="form-label">Chuyên mục *</label>
             <select class="form-select" name="category">
-              <option value="BLOG_YOGA">BLOG_YOGA</option>
-              <option value="VIDEO_PUBLIC">VIDEO_PUBLIC</option>
-              <option value="NGHE_THUAT_SONG">NGHE_THUAT_SONG</option>
-              <option value="SUC_KHOE_CONG_DONG">SUC_KHOE_CONG_DONG</option>
-              <option value="NEWS">NEWS</option>
+              <option value="VIDEO_PUBLIC">Video công khai (Blog & Video)</option>
+              <option value="BLOG_YOGA">Blog Yoga</option>
+              <option value="NGHE_THUAT_SONG">Nghệ thuật sống</option>
+              <option value="SUC_KHOE_CONG_DONG">Sức khỏe cộng đồng</option>
+              <option value="NEWS">Tin tức & Sự kiện</option>
             </select>
           </div>
           <div class="form-group"><label class="form-label">Trạng thái</label>
-            <select class="form-select" name="status"><option value="PUBLISHED">PUBLISHED</option><option value="DRAFT">DRAFT</option></select>
+            <select class="form-select" name="status"><option value="PUBLISHED">PUBLISHED (Xuất bản ngay)</option><option value="DRAFT">DRAFT (Lưu nháp)</option></select>
           </div>
         </div>
-        <div class="form-group"><label class="form-label">Nội dung *</label><textarea class="form-textarea" name="content" required></textarea></div>
-        <button type="submit" class="btn btn-primary btn-sm">+ Lưu bài viết</button>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">🖼️ Tải file Ảnh bìa (hoặc nhập URL)</label>
+            <input type="file" id="upload-thumb-file" accept="image/*" class="form-control mb-sm">
+            <input class="form-control" name="thumbnailUrl" id="post-thumb-url" placeholder="/uploads/images/... hoặc https://...">
+            <div id="thumb-preview" class="mt-sm"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">🎬 Tải file Video MP4/WebM (hoặc nhập link YouTube)</label>
+            <input type="file" id="upload-video-file" accept="video/mp4,video/webm,video/ogg,video/quicktime" class="form-control mb-sm">
+            <input class="form-control" name="videoUrl" id="post-video-url" placeholder="/uploads/videos/... hoặc https://youtube.com/...">
+            <div id="video-preview" class="mt-sm"></div>
+          </div>
+        </div>
+
+        <div class="form-group"><label class="form-label">Tóm tắt ngắn</label><input class="form-control" name="summary" placeholder="Mô tả ngắn hiển thị ngoài thẻ Blog & Video"></div>
+        <div class="form-group"><label class="form-label">Nội dung chi tiết *</label><textarea class="form-textarea" name="content" required placeholder="Hướng dẫn chi tiết các bước thực hiện và lưu ý hơi thở..."></textarea></div>
+        <button type="submit" class="btn btn-primary btn-sm">+ Lưu & Xuất bản bài Blog / Video</button>
       </form>
     </div>
 
-    <div class="grid grid-2">
+    <div class="grid ${canManageSiteContents ? 'grid-2' : ''}">
+      ${canManageSiteContents ? `
       <div>
         <h3 class="mb-sm">Nội dung trang CMS (${contents.length})</h3>
         <div class="table-wrap">
@@ -804,17 +885,18 @@ async function renderCmsTab(ws) {
           </table>
         </div>
       </div>
+      ` : ''}
 
       <div>
         <h3 class="mb-sm">Bài viết Blog & Video (${posts.length})</h3>
         <div class="table-wrap">
           <table class="data-table">
-            <thead><tr><th>Tiêu đề</th><th>Chuyên mục</th><th>Trạng thái</th><th>Đổi trạng thái</th></tr></thead>
+            <thead><tr><th>Tiêu đề</th><th>Chuyên mục / Media</th><th>Trạng thái</th><th>Đổi trạng thái</th></tr></thead>
             <tbody>
               ${posts.map((p) => `
                 <tr>
-                  <td><strong>${escapeHtml(p.title)}</strong><br><span class="text-xs text-muted">v${p.version}</span></td>
-                  <td class="text-xs">${escapeHtml(formatLabel(p.category))}</td>
+                  <td><strong>${escapeHtml(p.title)}</strong><br><span class="text-xs text-muted">✍️ ${escapeHtml(p.authorName)} • v${p.version}</span></td>
+                  <td class="text-xs">${escapeHtml(formatLabel(p.category))}${p.videoUrl ? '<br><span class="badge badge-warning">▶ Có Video</span>' : ''}</td>
                   <td>${statusBadge(p.status)}</td>
                   <td>
                     <button type="button" class="btn btn-outline btn-sm" data-post-st="${p.id}" data-st="${p.status === 'PUBLISHED' ? 'HIDDEN' : 'PUBLISHED'}">
@@ -830,6 +912,55 @@ async function renderCmsTab(ws) {
     </div>
   `;
 
+  // Auto-generate slug from Vietnamese title
+  ws.querySelector('#post-title-input').addEventListener('blur', (e) => {
+    const slugEl = ws.querySelector('#post-slug-input');
+    if (slugEl.value.trim()) return;
+    slugEl.value = e.target.value
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd')
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  });
+
+  // Upload Thumbnail Image file
+  ws.querySelector('#upload-thumb-file').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const prev = ws.querySelector('#thumb-preview');
+    prev.innerHTML = `<span class="text-xs text-muted">Đang tải ảnh lên máy chủ...</span>`;
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await api.post('/api/media/upload', fd, { auth: true });
+      const url = res.data.url;
+      ws.querySelector('#post-thumb-url').value = url;
+      prev.innerHTML = `<img src="${escapeHtml(resolveMediaUrl(url))}" style="max-height:110px;border-radius:10px;border:1px solid var(--color-border);" alt="Preview">`;
+      showToast('Tải ảnh bìa thành công!', 'success');
+    } catch (err) {
+      prev.innerHTML = `<span class="text-xs" style="color:var(--color-danger);">${escapeHtml(err.message)}</span>`;
+      showToast(err.message, 'error');
+    }
+  });
+
+  // Upload Video file
+  ws.querySelector('#upload-video-file').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const prev = ws.querySelector('#video-preview');
+    prev.innerHTML = `<span class="text-xs text-muted">Đang tải video (${(file.size / (1024 * 1024)).toFixed(1)} MB) lên máy chủ...</span>`;
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await api.post('/api/media/upload', fd, { auth: true });
+      const url = res.data.url;
+      ws.querySelector('#post-video-url').value = url;
+      prev.innerHTML = `<video controls preload="metadata" src="${escapeHtml(resolveMediaUrl(url))}" style="width:100%;max-height:160px;border-radius:10px;background:#000;"></video>`;
+      showToast('Tải tệp video thành công!', 'success');
+    } catch (err) {
+      prev.innerHTML = `<span class="text-xs" style="color:var(--color-danger);">${escapeHtml(err.message)}</span>`;
+      showToast(err.message, 'error');
+    }
+  });
+
   ws.querySelector('#create-post-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -839,10 +970,13 @@ async function renderCmsTab(ws) {
         slug: fd.get('slug')?.trim(),
         category: fd.get('category'),
         status: fd.get('status'),
+        summary: fd.get('summary')?.trim() || null,
+        thumbnailUrl: fd.get('thumbnailUrl')?.trim() || null,
+        videoUrl: fd.get('videoUrl')?.trim() || null,
         content: fd.get('content')?.trim(),
         authorName: getUser()?.fullName || 'Ban Biên Tập ZenflowYOGA'
       }, { auth: true });
-      showToast('Đã tạo bài viết mới!', 'success');
+      showToast('Đã đăng bài viết Blog / Video thành công!', 'success');
       renderCmsTab(ws);
     } catch (err) { showToast(err.message, 'error'); }
   });

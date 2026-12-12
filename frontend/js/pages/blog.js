@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { FALLBACK_IMAGES } from '../config.js';
-import { mountLayout, escapeHtml, formatDate, safeImageUrl, showToast } from '../ui.js';
+import { mountLayout, escapeHtml, formatDate, resolveMediaUrl, safeImageUrl, showToast } from '../ui.js';
 
 mountLayout('blog');
 
@@ -63,8 +63,9 @@ async function loadPosts() {
   }
 }
 
-function renderVideoEmbed(url, fallbackUrl) {
-  if (!url) return '';
+function renderVideoEmbed(rawUrl, fallbackUrl) {
+  if (!rawUrl) return '';
+  const url = resolveMediaUrl(rawUrl);
   if (url.includes('youtube.com/watch?v=')) {
     const vid = new URL(url).searchParams.get('v');
     if (vid) {
@@ -75,10 +76,20 @@ function renderVideoEmbed(url, fallbackUrl) {
       `;
     }
   }
-  if (url.endsWith('.mp4') || url.endsWith('.webm')) {
+  if (url.includes('youtu.be/')) {
+    const vid = url.split('youtu.be/')[1]?.split(/[?&]/)[0];
+    if (vid) {
+      return `
+        <div class="video-stage mb-md">
+          <iframe src="https://www.youtube.com/embed/${encodeURIComponent(vid)}" allowfullscreen></iframe>
+        </div>
+      `;
+    }
+  }
+  if (/\.(mp4|webm|ogg|mov)(\?|$)/i.test(url) || rawUrl.startsWith('/uploads/videos/')) {
     return `
       <div class="video-stage mb-md">
-        <video controls src="${escapeHtml(url)}"></video>
+        <video controls preload="metadata" playsinline src="${escapeHtml(url)}"></video>
       </div>
     `;
   }
@@ -86,7 +97,7 @@ function renderVideoEmbed(url, fallbackUrl) {
     <div class="alert alert-info">
       ▶ <strong>Liên kết video:</strong>
       <a href="${escapeHtml(url)}" target="_blank" rel="noopener" style="text-decoration:underline;">Mở video ↗</a>
-      ${fallbackUrl ? ` • <a href="${escapeHtml(fallbackUrl)}" target="_blank" rel="noopener" style="text-decoration:underline;">Link dự phòng ↗</a>` : ''}
+      ${fallbackUrl ? ` • <a href="${escapeHtml(resolveMediaUrl(fallbackUrl))}" target="_blank" rel="noopener" style="text-decoration:underline;">Link dự phòng ↗</a>` : ''}
     </div>
   `;
 }

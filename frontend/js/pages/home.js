@@ -1,5 +1,6 @@
 import { api, applyFormErrors } from '../api.js';
 import { FALLBACK_IMAGES } from '../config.js';
+import { isLoggedIn } from '../auth-state.js';
 import { isFavorite, toggleFavorite } from '../favorites.js';
 import {
   mountLayout,
@@ -9,6 +10,7 @@ import {
   formatLabel,
   pickClassImage,
   safeImageUrl,
+  renderRatingSummary,
   getHeartSvg,
   openConsultationModal,
   showToast
@@ -17,6 +19,7 @@ import {
 mountLayout('home');
 
 let allClasses = [];
+let ownedCoursesMap = new Map();
 let selectedCategory = 'ALL';
 let heroIdx = 0;
 let heroTimer = null;
@@ -213,6 +216,7 @@ function renderCoursesGrid(courses) {
   grid.innerHTML = courses.slice(0, 6).map((c, idx) => {
     const img = safeImageUrl(c.thumbnailUrl, 'course', c.id || idx);
     const fav = isFavorite('COURSE', c.id);
+    const owned = ownedCoursesMap.get(c.id);
     const hasSale = c.salePrice && c.price && Number(c.salePrice) < Number(c.price);
     return `
       <article class="card card-hover">
@@ -220,7 +224,9 @@ function renderCoursesGrid(courses) {
           <img src="${escapeHtml(img)}" alt="${escapeHtml(c.title)}">
           <div class="card-badges-top">
             <span class="badge badge-light">${escapeHtml(formatLabel(c.category))}</span>
-            <span class="badge badge-dark">${escapeHtml(c.accessDisplay)}</span>
+            ${owned
+              ? `<span class="badge badge-success">✓ Đã mở khóa</span>`
+              : `<span class="badge badge-dark">${escapeHtml(c.accessDisplay)}</span>`}
           </div>
           <button type="button" class="fav-heart-btn ${fav ? 'active' : ''}" data-fav-course="${c.id}" title="Lưu khóa học yêu thích">
             ${getHeartSvg(fav)}
@@ -229,7 +235,7 @@ function renderCoursesGrid(courses) {
         <div class="card-body">
           <div class="card-meta-row">
             <span>🎓 ${escapeHtml(c.instructorName || 'HLV ZenflowYOGA')}</span>
-            <span class="badge ${c.purchasable ? 'badge-primary' : 'badge-neutral'}">${c.purchasable ? 'Khóa Online' : 'Liên hệ'}</span>
+            ${renderRatingSummary(c.averageRating, c.reviewCount)}
           </div>
           <h3 class="card-title">${escapeHtml(c.title)}</h3>
           <p class="card-desc">${escapeHtml(c.summary || '')}</p>
@@ -238,10 +244,10 @@ function renderCoursesGrid(courses) {
             ${hasSale ? `<span class="price-original">${formatVnd(c.price)}</span>` : ''}
           </div>
           <div class="card-footer-actions">
-            <a href="courses.html?id=${c.id}" class="btn btn-outline btn-sm">Xem mục lục</a>
-            <a href="courses.html?buy=${c.id}" class="btn btn-primary btn-sm">
-              ${c.purchasable ? 'Đặt mua ngay' : 'Đăng ký tư vấn'}
-            </a>
+            <a href="courses.html?id=${c.id}" class="btn btn-outline btn-sm">Xem chi tiết</a>
+            ${owned
+              ? `<a href="course-learn.html?courseId=${c.id}" class="btn btn-primary btn-sm">▶ Vào học ngay</a>`
+              : `<a href="courses.html?buy=${c.id}" class="btn btn-primary btn-sm">${c.purchasable ? 'Đặt mua ngay' : 'Đăng ký tư vấn'}</a>`}
           </div>
         </div>
       </article>
@@ -348,7 +354,16 @@ async function loadPromotionsBanner() {
 
 async function initHome() {
   try {
-    const res = await api.get('/api/site/home', { noAuth: true });
+    const [res, enrollRes] = await Promise.all([
+      api.get('/api/site/home', { noAuth: true }),
+      isLoggedIn() ? api.get('/api/enrollments/my', { auth: true, skipUnauthorizedRedirect: true }).catch(() => null) : Promise.resolve(null)
+    ]);
+    ownedCoursesMap = new Map();
+    for (const e of (enrollRes?.data || [])) {
+      if ((e.status || '').toUpperCase() === 'ACTIVE') {
+        ownedCoursesMap.set(e.courseId, e);
+      }
+    }
     const data = res?.data || {};
     renderHero(data.heroAndHighlights || []);
     allClasses = data.featuredClasses || [];

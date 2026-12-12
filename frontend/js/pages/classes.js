@@ -1,5 +1,7 @@
 import { api } from '../api.js';
+import { isLoggedIn } from '../auth-state.js';
 import { isFavorite, toggleFavorite } from '../favorites.js';
+import { openClassCheckoutDrawer } from '../checkout-drawer.js';
 import {
   mountLayout,
   escapeHtml,
@@ -18,6 +20,18 @@ mountLayout('classes');
 let classesList = [];
 let schedulesList = [];
 let instructorsList = [];
+let myRegMap = new Map(); // scheduleId -> ClassRegistrationDto
+
+async function refreshMyRegisteredSchedules() {
+  myRegMap = new Map();
+  if (!isLoggedIn()) return;
+  try {
+    const res = await api.get('/api/schedules/my', { auth: true, skipUnauthorizedRedirect: true });
+    for (const r of (res?.data || [])) {
+      myRegMap.set(r.id, r);
+    }
+  } catch { /* ignore */ }
+}
 
 const cardsSection = document.getElementById('classes-cards-section');
 const scheduleSection = document.getElementById('classes-schedule-section');
@@ -125,9 +139,7 @@ function renderClasses() {
           ` : ''}
           <div class="card-footer-actions">
             <button type="button" class="btn btn-outline btn-sm" data-detail-id="${c.id}">Xem chi tiết</button>
-            <button type="button" class="btn btn-primary btn-sm" data-consult-name="${escapeHtml(c.name)}" ${c.acceptingEnrollment ? '' : 'disabled'}>
-              ${c.acceptingEnrollment ? 'Đăng ký tư vấn' : 'Ngừng nhận'}
-            </button>
+            ${renderClassActionButton(c, sched)}
           </div>
         </div>
       </article>
@@ -140,6 +152,18 @@ function renderClasses() {
 
   grid.querySelectorAll('[data-consult-name]').forEach((btn) => {
     btn.addEventListener('click', () => openConsultationModal(`Lớp trực tiếp: ${btn.dataset.consultName}`));
+  });
+
+  grid.querySelectorAll('[data-reg-sched]').forEach((btn) => {
+    btn.addEventListener('click', () => handleRegisterSchedule(btn.dataset.regSched));
+  });
+
+  grid.querySelectorAll('[data-pay-cls-sched]').forEach((btn) => {
+    btn.addEventListener('click', () => openClassPayByScheduleId(Number(btn.dataset.payClsSched)));
+  });
+
+  grid.querySelectorAll('[data-unreg-sched]').forEach((btn) => {
+    btn.addEventListener('click', () => handleCancelSchedule(btn.dataset.unregSched));
   });
 
   grid.querySelectorAll('[data-fav-id]').forEach((btn) => {
@@ -202,16 +226,104 @@ function renderSchedules() {
       <td><strong>${s.enrolledCount}/${s.capacity}</strong> <span class="text-xs text-muted">(Còn ${s.availableSlots})</span></td>
       <td>${statusBadge(s.status)}</td>
       <td>
-        <button type="button" class="btn btn-primary btn-sm" data-sched-consult="${escapeHtml(s.className)} (${formatDate(s.scheduleDate)})" ${s.status === 'OPEN' ? '' : 'disabled'}>
-          Tư vấn giữ suất
-        </button>
+        ${renderScheduleTableAction(s)}
       </td>
     </tr>
   `).join('');
 
-  tbody.querySelectorAll('[data-sched-consult]').forEach((btn) => {
-    btn.addEventListener('click', () => openConsultationModal(`Lịch học: ${btn.dataset.schedConsult}`));
+  tbody.querySelectorAll('[data-reg-sched]').forEach((btn) => {
+    btn.addEventListener('click', () => handleRegisterSchedule(btn.dataset.regSched));
   });
+  tbody.querySelectorAll('[data-pay-cls-sched]').forEach((btn) => {
+    btn.addEventListener('click', () => openClassPayByScheduleId(Number(btn.dataset.payClsSched)));
+  });
+  tbody.querySelectorAll('[data-unreg-sched]').forEach((btn) => {
+    btn.addEventListener('click', () => handleCancelSchedule(btn.dataset.unregSched));
+  });
+}
+
+function renderClassActionButton(c, sched) {
+  if (!c.acceptingEnrollment) {
+    return `<button type="button" class="btn btn-primary btn-sm" disabled>Ngừng nhận</button>`;
+  }
+  if (!sched || sched.status !== 'OPEN') {
+    return `<button type="button" class="btn btn-primary btn-sm" data-consult-name="${escapeHtml(c.name)}">Đăng ký tư vấn</button>`;
+  }
+  const existing = myRegMap.get(sched.id);
+  const hasPrice = !c.contactForPrice && c.fee != null && Number(c.fee) > 0;
+  if (existing) {
+    if (existing.paymentStatus === 'PAID') {
+      return `<a href="student.html" class="btn btn-outline btn-sm" style="color:var(--color-success);border-color:var(--color-success);">✓ Đã thanh toán</a>`;
+    }
+    if (hasPrice) {
+      return `<button type="button" class="btn btn-primary btn-sm" data-pay-cls-sched="${sched.id}">Thanh toán Online</button>`;
+    }
+    return `<button type="button" class="btn btn-outline btn-sm" style="color:var(--color-danger);" data-unreg-sched="${sched.id}">✓ Đã tham gia (Hủy)</button>`;
+  }
+  if (hasPrice) {
+    return `<button type="button" class="btn btn-primary btn-sm" data-pay-cls-sched="${sched.id}">Đăng ký & Thanh toán</button>`;
+  }
+  return `<button type="button" class="btn btn-primary btn-sm" data-reg-sched="${sched.id}">Đăng ký tham gia</button>`;
+}
+
+function renderScheduleTableAction(s) {
+  const cls = classesList.find((c) => c.id === s.classId);
+  const existing = myRegMap.get(s.id);
+  const hasPrice = cls && !cls.contactForPrice && cls.fee != null && Number(cls.fee) > 0;
+  if (existing) {
+    if (existing.paymentStatus === 'PAID') {
+      return `<span class="badge badge-success">✓ Đã thanh toán</span>`;
+    }
+    if (hasPrice) {
+      return `<button type="button" class="btn btn-primary btn-sm" data-pay-cls-sched="${s.id}">Thanh toán Online</button>`;
+    }
+    return `<button type="button" class="btn btn-outline btn-sm" style="color:var(--color-danger);" data-unreg-sched="${s.id}">Hủy tham gia</button>`;
+  }
+  if (s.status !== 'OPEN') {
+    return `<button type="button" class="btn btn-outline btn-sm" disabled>${s.status === 'FULL' ? 'Đã đủ chỗ' : 'Đã đóng'}</button>`;
+  }
+  if (hasPrice) {
+    return `<button type="button" class="btn btn-primary btn-sm" data-pay-cls-sched="${s.id}">Đăng ký & Thanh toán</button>`;
+  }
+  return `<button type="button" class="btn btn-primary btn-sm" data-reg-sched="${s.id}">Đăng ký tham gia</button>`;
+}
+
+function openClassPayByScheduleId(scheduleId) {
+  const sched = schedulesList.find((s) => s.id === scheduleId);
+  const existing = myRegMap.get(scheduleId) || null;
+  const cls = classesList.find((c) => c.id === (sched?.classId || existing?.classId));
+  openClassCheckoutDrawer(cls, sched, existing, {
+    onSuccess: async () => {
+      await Promise.all([refreshMyRegisteredSchedules(), fetchSchedules()]);
+    }
+  });
+}
+
+async function handleRegisterSchedule(scheduleId) {
+  if (!isLoggedIn()) {
+    showToast('Vui lòng đăng nhập để đăng ký tham gia lớp học', 'warning');
+    const next = encodeURIComponent(window.location.pathname + window.location.search);
+    setTimeout(() => { window.location.href = `auth.html?next=${next}`; }, 600);
+    return;
+  }
+  try {
+    const res = await api.post(`/api/schedules/${scheduleId}/register`, null, { auth: true });
+    showToast(res.message || 'Đăng ký tham gia lớp thành công!', 'success');
+    await Promise.all([refreshMyRegisteredSchedules(), fetchSchedules()]);
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function handleCancelSchedule(scheduleId) {
+  if (!confirm('Xác nhận hủy đăng ký tham gia lịch lớp này?')) return;
+  try {
+    const res = await api.delete(`/api/schedules/${scheduleId}/register`, { auth: true });
+    showToast(res.message || 'Đã hủy đăng ký lớp', 'info');
+    await Promise.all([refreshMyRegisteredSchedules(), fetchSchedules()]);
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
 }
 
 async function openClassDetailModal(classId) {
@@ -282,9 +394,14 @@ async function openClassDetailModal(classId) {
 
         <div class="flex-between flex-wrap gap-sm mt-md">
           <span class="text-xs text-muted">Mã lớp: <code>${escapeHtml(c.code)}</code></span>
-          <button type="button" class="btn btn-primary" id="modal-consult-class-btn" ${c.acceptingEnrollment ? '' : 'disabled'}>
-            ${c.acceptingEnrollment ? 'Đăng ký tư vấn lớp này' : 'Lớp đã ngừng tuyển sinh'}
-          </button>
+          <div class="flex gap-sm flex-wrap">
+            <button type="button" class="btn btn-outline" id="modal-consult-class-btn" ${c.acceptingEnrollment ? '' : 'disabled'}>
+              Đăng ký tư vấn
+            </button>
+            ${!c.contactForPrice && c.acceptingEnrollment && relatedScheds.some((s) => s.status === 'OPEN')
+              ? `<button type="button" class="btn btn-primary" id="modal-pay-class-btn">Đăng ký & Thanh toán Online</button>`
+              : ''}
+          </div>
         </div>
       </div>
     `;
@@ -294,6 +411,11 @@ async function openClassDetailModal(classId) {
     backdrop.querySelector('#modal-consult-class-btn')?.addEventListener('click', () => {
       backdrop.remove();
       openConsultationModal(`Lớp trực tiếp: ${c.name} (${c.code})`);
+    });
+    backdrop.querySelector('#modal-pay-class-btn')?.addEventListener('click', () => {
+      const openSched = relatedScheds.find((s) => s.status === 'OPEN');
+      backdrop.remove();
+      if (openSched) openClassPayByScheduleId(openSched.id);
     });
     document.body.appendChild(backdrop);
   } catch (err) {
@@ -322,7 +444,8 @@ async function init() {
     const [clsRes, schedRes, insRes] = await Promise.all([
       api.get('/api/classes', { noAuth: true }),
       api.get('/api/schedules', { noAuth: true }),
-      api.get('/api/instructors', { noAuth: true })
+      api.get('/api/instructors', { noAuth: true }),
+      refreshMyRegisteredSchedules()
     ]);
     classesList = clsRes?.data || [];
     schedulesList = schedRes?.data || [];

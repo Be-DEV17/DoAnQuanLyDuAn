@@ -1,4 +1,4 @@
-import { ROLE_LABELS, FALLBACK_IMAGES, CLASS_CATEGORY_IMAGES } from './config.js';
+import { API_BASE_URL, ROLE_LABELS, FALLBACK_IMAGES, CLASS_CATEGORY_IMAGES } from './config.js';
 import { getUser, isLoggedIn, isBackofficeUser, performLogout } from './auth-state.js';
 import { getFavorites, removeFavorite } from './favorites.js';
 import { api, applyFormErrors } from './api.js';
@@ -62,15 +62,37 @@ const COURSE_GALLERY = [
   'https://images.unsplash.com/photo-1593811167562-9cef47bfc4d7?auto=format&fit=crop&w=800&q=80'
 ];
 
+export function resolveMediaUrl(url) {
+  if (!url) return '';
+  if (/^https?:\/\//i.test(url)) return url;
+  if (url.startsWith('/')) return `${API_BASE_URL}${url}`;
+  return `${API_BASE_URL}/${url}`;
+}
+
 export function safeImageUrl(url, fallbackType = 'course', seedIndex = 0) {
   const isPlaceholder = !url || /cdn\.yogadaily\.vn|example\.com/i.test(url);
-  if (!isPlaceholder) return url;
+  if (!isPlaceholder) return resolveMediaUrl(url);
   if (fallbackType === 'hero') return FALLBACK_IMAGES.hero1;
   if (fallbackType === 'instructor') return FALLBACK_IMAGES.instructorDefault;
   if (fallbackType === 'blog') {
     return COURSE_GALLERY[(Math.abs(Number(seedIndex) || 0) + 2) % COURSE_GALLERY.length];
   }
   return COURSE_GALLERY[Math.abs(Number(seedIndex) || 0) % COURSE_GALLERY.length];
+}
+
+export function renderRatingSummary(avgRating, reviewCount) {
+  const count = Number(reviewCount || 0);
+  if (!count || avgRating === null || avgRating === undefined) {
+    return `<span class="text-xs text-muted">☆ Chưa có đánh giá</span>`;
+  }
+  const avg = Number(avgRating).toFixed(1);
+  return `<span class="text-xs" style="color:#C97A1B;font-weight:600;">★ ${avg} <span class="text-muted" style="font-weight:400;">(${count} đánh giá)</span></span>`;
+}
+
+export function formatModuleTitle(title, index) {
+  const clean = (title || '').trim();
+  if (/^chương\s+\d+/i.test(clean)) return clean;
+  return `Chương ${index + 1}: ${clean}`;
 }
 
 const HUMAN_LABELS = {
@@ -165,8 +187,12 @@ export function statusBadge(status) {
     PENDING: ['Chờ thanh toán', 'badge-warning'],
     PENDING_PAYMENT: ['Chờ thanh toán', 'badge-warning'],
     PENDING_VERIFICATION: ['Chờ Kế toán duyệt', 'badge-warning'],
+    PENDING_APPROVAL: ['Chờ duyệt hủy', 'badge-warning'],
     AWAITING_VERIFICATION: ['Chờ đối soát', 'badge-warning'],
     NEED_MORE_INFO: ['Cần bổ sung chứng từ', 'badge-warning'],
+    NO_REFUND: ['Không hoàn tiền', 'badge-neutral'],
+    UNPAID: ['Chưa thanh toán', 'badge-warning'],
+    FREE_OR_CONTACT: ['Liên hệ học phí', 'badge-info'],
     FULL: ['Hết chỗ', 'badge-warning'],
     EXPIRED: ['Hết hạn', 'badge-neutral'],
     HIDDEN: ['Đang ẩn', 'badge-neutral'],
@@ -234,6 +260,7 @@ const LOTUS_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" s
 const HEART_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`;
 const HEART_FILLED_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`;
 const MENU_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>`;
+const BAG_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>`;
 
 export function getHeartSvg(active) {
   return active ? HEART_FILLED_SVG : HEART_SVG;
@@ -286,6 +313,13 @@ export function mountLayout(activePage = '') {
           </button>
 
           ${loggedIn ? `
+            <a href="student.html#orders" class="icon-btn" id="header-orders-btn" title="Đơn hàng & Thanh toán">
+              ${BAG_SVG}
+              <span class="icon-badge sage hidden" id="header-pending-orders">0</span>
+            </a>
+          ` : ''}
+
+          ${loggedIn ? `
             <a href="${backoffice ? 'admin.html' : 'student.html'}" class="user-pill" title="${escapeHtml(ROLE_LABELS[user.role] || user.role)}">
               <span class="user-avatar-circle">${escapeHtml(initials)}</span>
               <span class="btn-text-hide">${escapeHtml(user.fullName.split(' ').slice(-2).join(' '))}</span>
@@ -313,6 +347,10 @@ export function mountLayout(activePage = '') {
       showToast('Đã đăng xuất thành công', 'success');
       setTimeout(() => { window.location.href = 'index.html'; }, 400);
     });
+
+    if (loggedIn) {
+      hydrateHeaderPendingOrders();
+    }
   }
 
   // Keep Favorites badge synced live
@@ -382,6 +420,22 @@ export function mountLayout(activePage = '') {
     btn.innerHTML = `🌿 Đăng ký tư vấn / Học thử 7 ngày`;
     btn.addEventListener('click', () => openConsultationModal());
     document.body.appendChild(btn);
+  }
+}
+
+async function hydrateHeaderPendingOrders() {
+  const badge = document.getElementById('header-pending-orders');
+  if (!badge) return;
+  try {
+    const res = await api.get('/api/orders/my', { auth: true, skipUnauthorizedRedirect: true });
+    const orders = res?.data || [];
+    const pendingCount = orders.filter((o) =>
+      ['PENDING', 'PENDING_PAYMENT', 'AWAITING_VERIFICATION'].includes((o.status || '').toUpperCase())
+    ).length;
+    badge.textContent = String(pendingCount);
+    badge.classList.toggle('hidden', pendingCount === 0);
+  } catch {
+    // Ignore optional badge error
   }
 }
 

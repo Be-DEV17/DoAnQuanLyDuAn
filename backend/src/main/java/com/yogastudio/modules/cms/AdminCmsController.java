@@ -13,7 +13,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin")
-@PreAuthorize("hasAnyRole('CONTENT_EDITOR','ADMIN')")
 @Tag(name = "08. Quản trị Nội dung Website & Blog (SRS 1.3.22, 2.17)")
 public class AdminCmsController {
 
@@ -24,12 +23,14 @@ public class AdminCmsController {
     }
 
     @GetMapping("/site-contents")
+    @PreAuthorize("hasAnyRole('CONTENT_EDITOR','ADMIN')")
     @Operation(summary = "Danh sách toàn bộ nội dung trang (kể cả DRAFT/HIDDEN)")
     public ApiResponse<List<SiteContent>> listAllSiteContents() {
         return ApiResponse.ok(cmsService.listAllSiteContents());
     }
 
     @PostMapping("/site-contents")
+    @PreAuthorize("hasAnyRole('CONTENT_EDITOR','ADMIN')")
     @Operation(summary = "Content Editor / Admin tạo trang nội dung mới (mặc định DRAFT)")
     public ApiResponse<SiteContent> createSiteContent(@AuthenticationPrincipal AuthPrincipal actor,
                                                       @Valid @RequestBody CmsDtos.SiteContentRequest req) {
@@ -37,6 +38,7 @@ public class AdminCmsController {
     }
 
     @PutMapping("/site-contents/{id}")
+    @PreAuthorize("hasAnyRole('CONTENT_EDITOR','ADMIN')")
     @Operation(summary = "Cập nhật nội dung trang (hỗ trợ kiểm tra version xung đột đồng thời)")
     public ApiResponse<SiteContent> updateSiteContent(@AuthenticationPrincipal AuthPrincipal actor,
                                                       @PathVariable Long id,
@@ -45,6 +47,7 @@ public class AdminCmsController {
     }
 
     @PatchMapping("/site-contents/{id}/status")
+    @PreAuthorize("hasAnyRole('CONTENT_EDITOR','ADMIN')")
     @Operation(summary = "Xuất bản / lưu nháp / ẩn trang nội dung (DRAFT | PUBLISHED | HIDDEN)")
     public ApiResponse<SiteContent> changeSiteContentStatus(@AuthenticationPrincipal AuthPrincipal actor,
                                                             @PathVariable Long id,
@@ -53,19 +56,22 @@ public class AdminCmsController {
     }
 
     @GetMapping("/posts")
+    @PreAuthorize("hasAnyRole('CONTENT_EDITOR','INSTRUCTOR','CONSULTANT','COURSE_MANAGER','ADMIN')")
     @Operation(summary = "Danh sách toàn bộ bài viết Blog & Video (kể cả DRAFT/HIDDEN)")
     public ApiResponse<List<BlogPost>> listAllPosts() {
         return ApiResponse.ok(cmsService.listAllPosts());
     }
 
     @PostMapping("/posts")
-    @Operation(summary = "Tạo bài viết Blog / Video mới")
+    @PreAuthorize("hasAnyRole('CONTENT_EDITOR','INSTRUCTOR','CONSULTANT','COURSE_MANAGER','ADMIN')")
+    @Operation(summary = "Tạo bài viết Blog / Video mới (HLV, Nhân viên & Admin)")
     public ApiResponse<BlogPost> createPost(@AuthenticationPrincipal AuthPrincipal actor,
                                             @Valid @RequestBody CmsDtos.BlogPostRequest req) {
         return ApiResponse.ok(cmsService.createPost(actor, req), "Tạo bài viết thành công");
     }
 
     @PutMapping("/posts/{id}")
+    @PreAuthorize("hasAnyRole('CONTENT_EDITOR','INSTRUCTOR','CONSULTANT','COURSE_MANAGER','ADMIN')")
     @Operation(summary = "Cập nhật bài viết Blog / Video (kiểm tra xung đột đồng thời qua version)")
     public ApiResponse<BlogPost> updatePost(@AuthenticationPrincipal AuthPrincipal actor,
                                             @PathVariable Long id,
@@ -74,6 +80,7 @@ public class AdminCmsController {
     }
 
     @PatchMapping("/posts/{id}/status")
+    @PreAuthorize("hasAnyRole('CONTENT_EDITOR','INSTRUCTOR','CONSULTANT','COURSE_MANAGER','ADMIN')")
     @Operation(summary = "Xuất bản / lưu nháp / ẩn bài viết (DRAFT | PUBLISHED | HIDDEN)")
     public ApiResponse<BlogPost> changePostStatus(@AuthenticationPrincipal AuthPrincipal actor,
                                                   @PathVariable Long id,
@@ -82,6 +89,7 @@ public class AdminCmsController {
     }
 
     @DeleteMapping("/posts/{id}")
+    @PreAuthorize("hasAnyRole('CONTENT_EDITOR','INSTRUCTOR','CONSULTANT','COURSE_MANAGER','ADMIN')")
     @Operation(summary = "Ẩn bài viết khỏi website công khai")
     public ApiResponse<Void> deletePost(@AuthenticationPrincipal AuthPrincipal actor, @PathVariable Long id) {
         cmsService.deletePost(actor, id);

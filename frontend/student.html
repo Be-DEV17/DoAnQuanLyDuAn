@@ -51,9 +51,28 @@
                 <h2 class="mb-sm">Khóa học Online đã đăng ký</h2>
                 <p class="text-sm text-muted mb-0">Theo dõi tiến độ học tập và tiếp tục xem video bài học có bảo vệ (SRS 2.15 & 2.16).</p>
               </div>
-              <a href="courses.html" class="btn btn-primary btn-sm">Khám phá thêm khóa học</a>
+              <div class="flex gap-sm flex-wrap">
+                <button type="button" class="btn btn-outline btn-sm hidden" id="toggle-cancelled-enrollments-btn">Ẩn gói đã hủy</button>
+                <a href="courses.html" class="btn btn-primary btn-sm">Khám phá thêm khóa học</a>
+              </div>
             </div>
-            <div class="grid grid-2" id="my-enrollments-grid"></div>
+            <div class="grid grid-2 mb-lg" id="my-enrollments-grid"></div>
+
+            <div class="section-header" style="margin-bottom:16px;">
+              <div>
+                <h3 class="mb-sm">Lịch lớp trực tiếp đã đăng ký tham gia</h3>
+                <p class="text-sm text-muted mb-0">Dữ liệu thực tế đồng bộ trực tiếp với sĩ số phòng tập.</p>
+              </div>
+              <a href="classes.html" class="btn btn-outline btn-sm">Xem lịch lớp trực tiếp</a>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Ngày & Giờ</th><th>Lớp học</th><th>Học phí & Thanh toán</th><th>Sĩ số thực tế</th><th>Thao tác</th></tr>
+                </thead>
+                <tbody id="my-schedules-tbody"></tbody>
+              </table>
+            </div>
           </section>
 
           <!-- Tab 2: Activate Course Code (SRS 2.14) -->
@@ -75,8 +94,13 @@
 
           <!-- Tab 3: Orders & Payments -->
           <section id="stab-orders" class="hidden">
-            <h2 class="mb-sm">Đơn hàng của tôi</h2>
-            <p class="text-sm text-muted mb-md">Theo dõi trạng thái đơn hàng, hủy đơn đang chờ thanh toán hoặc nộp bổ sung chứng từ chuyển khoản.</p>
+            <div class="section-header" style="margin-bottom:16px;">
+              <div>
+                <h2 class="mb-sm">Đơn hàng của tôi</h2>
+                <p class="text-sm text-muted mb-0">Theo dõi trạng thái đơn hàng, hủy đơn đang chờ thanh toán hoặc nộp bổ sung chứng từ chuyển khoản.</p>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm hidden" id="toggle-cancelled-orders-btn">Ẩn đơn đã hủy</button>
+            </div>
             <div class="table-wrap mb-lg">
               <table class="data-table">
                 <thead>
@@ -94,7 +118,7 @@
             </div>
 
             <h3 class="mb-sm">Lịch sử giao dịch thanh toán</h3>
-            <div class="table-wrap">
+            <div class="table-wrap mb-lg">
               <table class="data-table">
                 <thead>
                   <tr>
@@ -107,6 +131,24 @@
                   </tr>
                 </thead>
                 <tbody id="my-payments-tbody"></tbody>
+              </table>
+            </div>
+
+            <h3 class="mb-sm">Lịch sử yêu cầu hủy gói & hoàn tiền</h3>
+            <p class="text-sm text-muted mb-sm">Theo dõi số buổi đã sử dụng, số tiền khấu trừ, số tiền hoàn và kết quả phê duyệt.</p>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Gói / Khóa học</th>
+                    <th>Buổi đã dùng</th>
+                    <th>Đã thanh toán</th>
+                    <th>Khấu trừ</th>
+                    <th>Tiền hoàn</th>
+                    <th>Duyệt / Hoàn tiền</th>
+                  </tr>
+                </thead>
+                <tbody id="my-cancellations-tbody"></tbody>
               </table>
             </div>
           </section>

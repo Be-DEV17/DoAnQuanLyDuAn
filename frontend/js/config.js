@@ -15,6 +15,10 @@ export const FALLBACK_IMAGES = {
 };
 
 export const CLASS_CATEGORY_IMAGES = {
+  YOGA_CO_BAN: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=800&q=80',
+  TRI_LIEU: 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=800&q=80',
+  DAO_TAO_HLV: 'https://images.unsplash.com/photo-1575052814086-f385e2e2ad1b?auto=format&fit=crop&w=800&q=80',
+  CHUYEN_DE: 'https://images.unsplash.com/photo-1552196563-55cd4e45efb3?auto=format&fit=crop&w=800&q=80',
   HATHA: 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=800&q=80',
   VINYASA: 'https://images.unsplash.com/photo-1599901860904-17e6ed7083a0?auto=format&fit=crop&w=800&q=80',
   YIN: 'https://images.unsplash.com/photo-1552196563-55cd4e45efb3?auto=format&fit=crop&w=800&q=80',
@@ -38,5 +42,6 @@ export const BACKOFFICE_ROLES = [
   'ACCOUNTANT',
   'COURSE_MANAGER',
   'CONTENT_EDITOR',
-  'CONSULTANT'
+  'CONSULTANT',
+  'INSTRUCTOR'
 ];

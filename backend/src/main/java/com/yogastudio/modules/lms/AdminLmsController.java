@@ -21,13 +21,16 @@ public class AdminLmsController {
     private final CourseService courseService;
     private final EnrollmentService enrollmentService;
     private final OrderService orderService;
+    private final CancellationService cancellationService;
 
     public AdminLmsController(CourseService courseService,
                               EnrollmentService enrollmentService,
-                              OrderService orderService) {
+                              OrderService orderService,
+                              CancellationService cancellationService) {
         this.courseService = courseService;
         this.enrollmentService = enrollmentService;
         this.orderService = orderService;
+        this.cancellationService = cancellationService;
     }
 
     // ===== Quản trị Khóa học & Bài học (COURSE_MANAGER / ADMIN — tách khỏi ACCOUNTANT & CONTENT_EDITOR) =====
@@ -147,5 +150,39 @@ public class AdminLmsController {
                                                      @PathVariable Long id,
                                                      @RequestParam(required = false) String reason) {
         return ApiResponse.ok(orderService.refundOrder(actor, id, reason), "Đã xử lý hoàn tiền và thu hồi quyền học");
+    }
+
+    // ===== Phê duyệt Yêu cầu Hủy gói & Hoàn tiền theo số buổi đã dùng (ACCOUNTANT / ADMIN) =====
+
+    @GetMapping("/cancellation-requests")
+    @PreAuthorize("hasAnyRole('ACCOUNTANT','ADMIN')")
+    @Operation(summary = "Danh sách yêu cầu hủy gói và lịch sử tính khấu trừ / hoàn tiền")
+    public ApiResponse<List<CancellationService.CancellationRequestDto>> listCancellationRequests(
+            @RequestParam(required = false) String status) {
+        return ApiResponse.ok(cancellationService.listAllRequests(status));
+    }
+
+    @PatchMapping("/cancellation-requests/{id}/approve")
+    @PreAuthorize("hasAnyRole('ACCOUNTANT','ADMIN')")
+    @Operation(summary = "Phê duyệt yêu cầu hủy gói -> chuyển gói sang CANCELLED, chặn sử dụng tiếp và ghi nhận hoàn tiền")
+    public ApiResponse<CancellationService.CancellationRequestDto> approveCancellation(
+            @AuthenticationPrincipal AuthPrincipal actor,
+            @PathVariable Long id,
+            @RequestBody(required = false) LmsDtos.ReviewCancellationRequest req) {
+        String note = req != null ? req.reviewNote() : null;
+        return ApiResponse.ok(cancellationService.approveRequest(actor, id, note),
+                "Đã phê duyệt hủy gói và cập nhật trạng thái hoàn tiền");
+    }
+
+    @PatchMapping("/cancellation-requests/{id}/reject")
+    @PreAuthorize("hasAnyRole('ACCOUNTANT','ADMIN')")
+    @Operation(summary = "Từ chối yêu cầu hủy gói (giữ nguyên hiệu lực gói cho hội viên)")
+    public ApiResponse<CancellationService.CancellationRequestDto> rejectCancellation(
+            @AuthenticationPrincipal AuthPrincipal actor,
+            @PathVariable Long id,
+            @RequestBody(required = false) LmsDtos.ReviewCancellationRequest req) {
+        String note = req != null ? req.reviewNote() : null;
+        return ApiResponse.ok(cancellationService.rejectRequest(actor, id, note),
+                "Đã từ chối yêu cầu hủy gói");
     }
 }

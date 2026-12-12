@@ -344,3 +344,58 @@ CREATE TABLE IF NOT EXISTS email_logs (
     error_message VARCHAR(500),
     sent_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- 23. Course Reviews (Real user ratings & reviews after purchasing and participating)
+CREATE TABLE IF NOT EXISTS course_reviews (
+    id BIGSERIAL PRIMARY KEY,
+    course_id BIGINT NOT NULL REFERENCES online_courses(id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (course_id, user_id)
+);
+
+-- 24. Cancellation Requests & Prorated Refund History
+CREATE TABLE IF NOT EXISTS cancellation_requests (
+    id BIGSERIAL PRIMARY KEY,
+    enrollment_id BIGINT NOT NULL REFERENCES course_enrollments(id) ON DELETE CASCADE,
+    order_id BIGINT REFERENCES orders(id) ON DELETE SET NULL,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    course_id BIGINT NOT NULL REFERENCES online_courses(id) ON DELETE CASCADE,
+    reason TEXT,
+    total_sessions INT NOT NULL DEFAULT 1,
+    used_sessions INT NOT NULL DEFAULT 0,
+    paid_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    unit_price NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    deducted_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    refund_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    request_status VARCHAR(30) NOT NULL DEFAULT 'PENDING_APPROVAL', -- PENDING_APPROVAL, APPROVED, REJECTED
+    refund_status VARCHAR(30) NOT NULL DEFAULT 'PENDING', -- PENDING, REFUNDED, NO_REFUND, REJECTED
+    reviewed_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    reviewed_at TIMESTAMP,
+    review_note TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 25. Real Direct Class Schedule Registrations (real enrolled_count + online payment)
+CREATE TABLE IF NOT EXISTS class_registrations (
+    id BIGSERIAL PRIMARY KEY,
+    schedule_id BIGINT NOT NULL REFERENCES class_schedules(id) ON DELETE CASCADE,
+    class_id BIGINT NOT NULL REFERENCES yoga_classes(id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    order_code VARCHAR(50),
+    amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    discount_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    final_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    promotion_code VARCHAR(40),
+    payment_method VARCHAR(30),
+    payment_status VARCHAR(30) NOT NULL DEFAULT 'UNPAID', -- UNPAID, PENDING, PENDING_VERIFICATION, PAID, CANCELLED
+    transaction_ref VARCHAR(80),
+    proof_note TEXT,
+    paid_at TIMESTAMP,
+    status VARCHAR(25) NOT NULL DEFAULT 'REGISTERED', -- REGISTERED, CANCELLED
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (schedule_id, user_id)
+);
