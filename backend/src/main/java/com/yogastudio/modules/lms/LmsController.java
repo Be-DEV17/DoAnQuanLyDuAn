@@ -13,16 +13,22 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api")
-@Tag(name = "05. Khóa học Online, Mã kích hoạt, Quyền học, Phát Video bảo vệ & Tiến độ (SRS 2.10, 2.14, 2.15, 2.16)")
+@Tag(name = "05. Khóa học Online, Đặt mua, Kích hoạt, Học bài & Tiến độ (SRS 2.10, 2.11, 2.14, 2.15, 2.16)")
 public class LmsController {
 
     private final CourseService courseService;
+    private final OrderService orderService;
     private final EnrollmentService enrollmentService;
 
-    public LmsController(CourseService courseService, EnrollmentService enrollmentService) {
+    public LmsController(CourseService courseService,
+                         OrderService orderService,
+                         EnrollmentService enrollmentService) {
         this.courseService = courseService;
+        this.orderService = orderService;
         this.enrollmentService = enrollmentService;
     }
+
+    // ===== 2.10 Danh mục & Chi tiết Khóa học Online (Public) =====
 
     @GetMapping("/courses")
     @Operation(summary = "Xem danh mục & tìm kiếm khóa học Yoga Online công khai (SRS 2.10)")
@@ -38,6 +44,37 @@ public class LmsController {
         return ApiResponse.ok(courseService.getPublicCourseDetail(idOrSlug));
     }
 
+    // ===== 2.11 Đặt mua Khóa học Online (Student) =====
+
+    @PostMapping("/orders")
+    @Operation(summary = "Học viên tạo đơn đặt mua khóa học Online (snapshot giá, áp mã ưu đãi) (SRS 2.11)")
+    public ApiResponse<LmsDtos.OrderDto> createOrder(@AuthenticationPrincipal AuthPrincipal user,
+                                                     @Valid @RequestBody LmsDtos.CreateOrderRequest req) {
+        return ApiResponse.ok(orderService.createOrder(user.getId(), req), "Tạo đơn hàng thành công");
+    }
+
+    @GetMapping("/orders/my")
+    @Operation(summary = "Xem danh sách đơn hàng của tài khoản hiện tại (SRS 1.4.1)")
+    public ApiResponse<List<LmsDtos.OrderDto>> listMyOrders(@AuthenticationPrincipal AuthPrincipal user) {
+        return ApiResponse.ok(orderService.listMyOrders(user.getId()));
+    }
+
+    @GetMapping("/orders/{orderCode}")
+    @Operation(summary = "Xem chi tiết 1 đơn hàng của tài khoản hiện tại")
+    public ApiResponse<LmsDtos.OrderDto> getMyOrder(@AuthenticationPrincipal AuthPrincipal user,
+                                                    @PathVariable String orderCode) {
+        return ApiResponse.ok(orderService.getMyOrder(user.getId(), orderCode));
+    }
+
+    @PatchMapping("/orders/{orderCode}/cancel")
+    @Operation(summary = "Hủy đơn hàng đang ở trạng thái chờ thanh toán")
+    public ApiResponse<LmsDtos.OrderDto> cancelMyOrder(@AuthenticationPrincipal AuthPrincipal user,
+                                                       @PathVariable String orderCode) {
+        return ApiResponse.ok(orderService.cancelMyOrder(user.getId(), orderCode), "Đã hủy đơn hàng");
+    }
+
+    // ===== 2.14 & 2.15 Kích hoạt mã & Xem khóa học đã đăng ký =====
+
     @PostMapping("/enrollments/activate-code")
     @Operation(summary = "Kích hoạt quyền học bằng mã kích hoạt (SRS 2.14)")
     public ApiResponse<LmsDtos.EnrollmentDto> activateByCode(@AuthenticationPrincipal AuthPrincipal user,
@@ -51,6 +88,8 @@ public class LmsController {
     public ApiResponse<List<LmsDtos.EnrollmentDto>> listMyEnrollments(@AuthenticationPrincipal AuthPrincipal user) {
         return ApiResponse.ok(enrollmentService.listMyEnrollments(user.getId()));
     }
+
+    // ===== 2.16 Học bài, Phát video có bảo vệ & Tiến độ học =====
 
     @GetMapping("/courses/{courseId}/curriculum")
     @Operation(summary = "Xem cấu trúc chương/bài học & tiến độ của khóa đã đăng ký (SRS 2.16)")

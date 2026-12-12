@@ -5,24 +5,32 @@ import com.yogastudio.security.AuthPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin")
-@Tag(name = "08. Quản trị Khóa học Online, Bài giảng, Mã kích hoạt & Quyền học (SRS 1.3.23, 2.14, 2.17)")
+@Tag(name = "08. Quản trị Khóa học Online, Bài giảng, Mã kích hoạt & Đơn hàng (SRS 1.3.23, 1.3.24, 2.17, 2.18)")
 public class AdminLmsController {
 
     private final CourseService courseService;
     private final EnrollmentService enrollmentService;
+    private final OrderService orderService;
 
-    public AdminLmsController(CourseService courseService, EnrollmentService enrollmentService) {
+    public AdminLmsController(CourseService courseService,
+                              EnrollmentService enrollmentService,
+                              OrderService orderService) {
         this.courseService = courseService;
         this.enrollmentService = enrollmentService;
+        this.orderService = orderService;
     }
+
+    // ===== Quản trị Khóa học & Bài học (COURSE_MANAGER / ADMIN — tách khỏi ACCOUNTANT & CONTENT_EDITOR) =====
 
     @GetMapping("/courses")
     @PreAuthorize("hasAnyRole('COURSE_MANAGER','ADMIN')")
@@ -84,6 +92,8 @@ public class AdminLmsController {
         return ApiResponse.ok(courseService.updateLesson(actor, lessonId, req), "Cập nhật bài học thành công");
     }
 
+    // ===== Mã kích hoạt & Quản lý quyền học =====
+
     @GetMapping("/activation-codes")
     @PreAuthorize("hasAnyRole('COURSE_MANAGER','ACCOUNTANT','ADMIN')")
     @Operation(summary = "Danh sách mã kích hoạt khóa học (SRS 1.3.24)")
@@ -113,5 +123,29 @@ public class AdminLmsController {
                                                                @PathVariable Long id,
                                                                @RequestParam(required = false) String reason) {
         return ApiResponse.ok(enrollmentService.revokeEnrollment(actor, id, reason), "Đã thu hồi quyền học");
+    }
+
+    // ===== Quản lý Đơn hàng & Hoàn tiền (ACCOUNTANT / ADMIN — SRS 2.18) =====
+
+    @GetMapping("/orders")
+    @PreAuthorize("hasAnyRole('ACCOUNTANT','ADMIN')")
+    @Operation(summary = "Accountant / Admin tra cứu & lọc đơn hàng (SRS 2.18)")
+    public ApiResponse<List<LmsDtos.OrderDto>> searchOrders(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String orderCode,
+            @RequestParam(required = false) String studentKeyword,
+            @RequestParam(required = false) Long courseId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate) {
+        return ApiResponse.ok(orderService.searchOrders(status, orderCode, studentKeyword, courseId, fromDate, toDate));
+    }
+
+    @PatchMapping("/orders/{id}/refund")
+    @PreAuthorize("hasAnyRole('ACCOUNTANT','ADMIN')")
+    @Operation(summary = "Accountant / Admin xử lý hoàn tiền đơn hàng & thu hồi quyền học (SRS 1.1.2, 2.18)")
+    public ApiResponse<LmsDtos.OrderDto> refundOrder(@AuthenticationPrincipal AuthPrincipal actor,
+                                                     @PathVariable Long id,
+                                                     @RequestParam(required = false) String reason) {
+        return ApiResponse.ok(orderService.refundOrder(actor, id, reason), "Đã xử lý hoàn tiền và thu hồi quyền học");
     }
 }

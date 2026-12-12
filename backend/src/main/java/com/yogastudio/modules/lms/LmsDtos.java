@@ -48,6 +48,22 @@ public class LmsDtos {
             CourseSummaryDto course, String description, List<PublicModuleOutlineDto> outline
     ) {}
 
+    public record OrderDto(
+            Long id, String orderCode, Long userId, String studentName, String studentEmail,
+            Long courseId, String courseTitle, BigDecimal originalPrice, BigDecimal effectivePrice,
+            BigDecimal discountAmount, BigDecimal finalAmount, String promotionCode,
+            String paymentMethod, String status, String note, LocalDateTime createdAt
+    ) {
+        public static OrderDto from(CourseOrder o) {
+            return new OrderDto(
+                    o.getId(), o.getOrderCode(), o.getUser().getId(), o.getUser().getFullName(), o.getUser().getEmail(),
+                    o.getCourse().getId(), o.getCourseTitleSnapshot(), o.getOriginalPriceSnapshot(),
+                    o.getEffectivePriceSnapshot(), o.getDiscountAmount(), o.getFinalAmount(),
+                    o.getPromotionCode(), o.getPaymentMethod(), o.getStatus(), o.getNote(), o.getCreatedAt()
+            );
+        }
+    }
+
     public record EnrollmentDto(
             Long id, Long userId, String studentEmail, Long courseId, String courseCode, String courseTitle,
             String thumbnailUrl, String grantSource, String status, LocalDateTime grantedAt,
@@ -117,6 +133,13 @@ public class LmsDtos {
             Boolean previewFree,
             String status,
             Long version
+    ) {}
+
+    public record CreateOrderRequest(
+            @NotNull(message = "courseId không được để trống") Long courseId,
+            String promotionCode,
+            BigDecimal expectedPrice,
+            Boolean createNewIfPendingExists
     ) {}
 
     public record ActivateCodeRequest(
