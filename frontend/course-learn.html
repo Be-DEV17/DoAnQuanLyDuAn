@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phòng học Video Online (LMS) – ZenflowYOGA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/pages.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="section-sm">
+    <div class="container">
+      <div class="flex-between flex-wrap gap-md mb-md">
+        <div>
+          <a href="student.html" class="text-sm text-muted">← Quay lại Không gian Học viên</a>
+          <h1 id="lms-course-title" style="font-size:1.75rem;margin:6px 0 4px;">Đang tải phòng học...</h1>
+          <div class="flex gap-sm flex-wrap" id="lms-course-meta"></div>
+        </div>
+        <div style="min-width:220px;">
+          <div class="progress-label">
+            <span>Tiến độ khóa học</span>
+            <strong id="lms-progress-pct">0%</strong>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill success" id="lms-progress-bar" style="width:0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="lms-error-banner"></div>
+
+      <div class="lms-layout">
+        <!-- Left: Protected Video Player & Lesson Info -->
+        <div>
+          <div class="video-stage mb-md" id="video-stage">
+            <p class="text-muted">Chọn một bài học ở danh sách bên phải để phát video.</p>
+          </div>
+
+          <div class="panel-card">
+            <div class="flex-between flex-wrap gap-sm mb-sm">
+              <h2 id="lesson-title" style="font-size:1.35rem;margin-bottom:0;">Chưa chọn bài học</h2>
+              <button type="button" class="btn btn-primary btn-sm hidden" id="mark-complete-btn">✓ Đánh dấu hoàn thành bài học</button>
+            </div>
+            <div id="lesson-security-meta" class="text-xs text-muted mb-md"></div>
+            <div id="lesson-content" style="white-space:pre-line;color:var(--color-ink-secondary);"></div>
+          </div>
+        </div>
+
+        <!-- Right: Curriculum Modules & Lessons -->
+        <aside>
+          <div class="curriculum-box" id="curriculum-host">
+            <div class="empty-state">Đang tải danh sách bài học...</div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script type="module" src="js/pages/course-learn.js"></script>
+</body>
+</html>

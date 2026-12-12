@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Không gian Học viên – ZenflowYOGA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/pages.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="section-sm">
+    <div class="container">
+      <div id="student-global-alert"></div>
+
+      <div class="portal-layout">
+        <!-- Sidebar -->
+        <aside class="portal-sidebar">
+          <div class="text-center">
+            <div class="user-avatar-circle" id="student-avatar" style="width:62px;height:62px;font-size:1.35rem;margin:0 auto 12px;">HV</div>
+            <h3 id="student-name" class="mb-0">Học viên</h3>
+            <p id="student-role-badge" class="text-xs text-muted mt-sm mb-0"></p>
+          </div>
+
+          <nav class="sidebar-nav">
+            <button type="button" class="sidebar-btn active" data-stab="courses">🎓 Khóa học của tôi <span class="badge badge-neutral" id="cnt-enrollments">0</span></button>
+            <button type="button" class="sidebar-btn" data-stab="activate">🔑 Kích hoạt mã khóa học</button>
+            <button type="button" class="sidebar-btn" data-stab="orders">🧾 Đơn hàng & Thanh toán <span class="badge badge-neutral" id="cnt-orders">0</span></button>
+            <button type="button" class="sidebar-btn" data-stab="notifications">🔔 Thông báo <span class="badge badge-warning hidden" id="cnt-unread">0</span></button>
+            <button type="button" class="sidebar-btn" data-stab="profile">👤 Hồ sơ & Bảo mật</button>
+          </nav>
+
+          <div class="mt-md" style="padding-top:14px;border-top:1px solid var(--color-border);">
+            <a href="courses.html" class="btn btn-outline btn-sm btn-block mb-sm">+ Mua thêm khóa học</a>
+            <button type="button" class="btn btn-ghost btn-sm btn-block" id="sidebar-logout-btn">Đăng xuất</button>
+          </div>
+        </aside>
+
+        <!-- Content Area -->
+        <div>
+          <!-- Tab 1: My Enrolled Courses -->
+          <section id="stab-courses">
+            <div class="section-header" style="margin-bottom:20px;">
+              <div>
+                <h2 class="mb-sm">Khóa học Online đã đăng ký</h2>
+                <p class="text-sm text-muted mb-0">Theo dõi tiến độ học tập và tiếp tục xem video bài học có bảo vệ (SRS 2.15 & 2.16).</p>
+              </div>
+              <a href="courses.html" class="btn btn-primary btn-sm">Khám phá thêm khóa học</a>
+            </div>
+            <div class="grid grid-2" id="my-enrollments-grid"></div>
+          </section>
+
+          <!-- Tab 2: Activate Course Code (SRS 2.14) -->
+          <section id="stab-activate" class="hidden">
+            <div class="panel-card" style="max-width:560px;">
+              <span class="section-eyebrow">SRS 2.14</span>
+              <h2>Kích hoạt khóa học bằng mã</h2>
+              <p class="text-sm text-muted mb-md">Nhập mã kích hoạt được cấp từ trung tâm hoặc đối tác để mở quyền học ngay lập tức.</p>
+              <form id="activate-code-form" novalidate>
+                <div class="form-group">
+                  <label class="form-label">Mã kích hoạt *</label>
+                  <input class="form-control" name="code" required placeholder="VD: YOGA-ACTIVE-2026" style="text-transform:uppercase;letter-spacing:0.06em;">
+                </div>
+                <div id="activate-alert"></div>
+                <button type="submit" class="btn btn-primary">Kích hoạt quyền học ngay</button>
+              </form>
+            </div>
+          </section>
+
+          <!-- Tab 3: Orders & Payments -->
+          <section id="stab-orders" class="hidden">
+            <h2 class="mb-sm">Đơn hàng của tôi</h2>
+            <p class="text-sm text-muted mb-md">Theo dõi trạng thái đơn hàng, hủy đơn đang chờ thanh toán hoặc nộp bổ sung chứng từ chuyển khoản.</p>
+            <div class="table-wrap mb-lg">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Mã đơn</th>
+                    <th>Khóa học Online</th>
+                    <th>Số tiền</th>
+                    <th>Phương thức</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="my-orders-tbody"></tbody>
+              </table>
+            </div>
+
+            <h3 class="mb-sm">Lịch sử giao dịch thanh toán</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Mã giao dịch</th>
+                    <th>Mã đơn</th>
+                    <th>Số tiền</th>
+                    <th>Hình thức</th>
+                    <th>Trạng thái</th>
+                    <th>Chứng từ / Ghi chú</th>
+                  </tr>
+                </thead>
+                <tbody id="my-payments-tbody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Tab 4: Notifications -->
+          <section id="stab-notifications" class="hidden">
+            <div class="flex-between mb-md">
+              <div>
+                <h2 class="mb-0">Thông báo hệ thống</h2>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="mark-all-read-btn">Đánh dấu tất cả đã đọc</button>
+            </div>
+            <div id="notifications-list" class="flex" style="flex-direction:column;gap:10px;"></div>
+          </section>
+
+          <!-- Tab 5: Profile & Change Password -->
+          <section id="stab-profile" class="hidden">
+            <div class="grid grid-2" style="align-items:start;">
+              <div class="panel-card">
+                <h3 class="mb-md">Thông tin hồ sơ cá nhân</h3>
+                <form id="profile-form" novalidate>
+                  <div class="form-group">
+                    <label class="form-label">Email (cố định)</label>
+                    <input class="form-control" id="prof-email" disabled>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Họ và tên *</label>
+                    <input class="form-control" name="fullName" id="prof-name" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Số điện thoại</label>
+                    <input class="form-control" name="phone" id="prof-phone">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">URL Ảnh đại diện</label>
+                    <input class="form-control" name="avatarUrl" id="prof-avatar" placeholder="https://...">
+                  </div>
+                  <div id="profile-alert"></div>
+                  <button type="submit" class="btn btn-primary">Lưu thay đổi hồ sơ</button>
+                </form>
+              </div>
+
+              <div class="panel-card">
+                <h3 class="mb-md">Đổi mật khẩu</h3>
+                <form id="password-form" novalidate>
+                  <div class="form-group">
+                    <label class="form-label">Mật khẩu hiện tại *</label>
+                    <input class="form-control" type="password" name="currentPassword" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Mật khẩu mới (tối thiểu 6 ký tự) *</label>
+                    <input class="form-control" type="password" name="newPassword" required minlength="6">
+                  </div>
+                  <div id="password-alert"></div>
+                  <button type="submit" class="btn btn-outline">Cập nhật mật khẩu</button>
+                </form>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script type="module" src="js/pages/student.js"></script>
+</body>
+</html>

@@ -19,7 +19,9 @@ public class PromotionService {
         this.promotionRepository = promotionRepository;
     }
 
-    public record DiscountResult(String code, BigDecimal originalAmount, BigDecimal discountAmount, BigDecimal finalAmount) {}
+    public record DiscountResult(String code, BigDecimal originalAmount, BigDecimal discountAmount,
+            BigDecimal finalAmount) {
+    }
 
     @Transactional(readOnly = true)
     public List<Promotion> listActive() {
@@ -53,7 +55,8 @@ public class PromotionService {
         Promotion p = promotionRepository.findByCodeIgnoreCase(promoCode.trim())
                 .orElseThrow(() -> new BusinessException("Mã ưu đãi không tồn tại"));
         LocalDate today = LocalDate.now();
-        if (!Boolean.TRUE.equals(p.getActive()) || today.isBefore(p.getValidFrom()) || today.isAfter(p.getValidUntil())) {
+        if (!Boolean.TRUE.equals(p.getActive()) || today.isBefore(p.getValidFrom())
+                || today.isAfter(p.getValidUntil())) {
             throw new BusinessException("Mã ưu đãi đã hết hạn hoặc tạm ngưng");
         }
         if (p.getMaxUses() != null && p.getUsedCount() >= p.getMaxUses()) {
@@ -62,7 +65,8 @@ public class PromotionService {
         if (p.getMinOrderAmount() != null && amount.compareTo(p.getMinOrderAmount()) < 0) {
             throw new BusinessException("Đơn hàng chưa đạt giá trị tối thiểu để áp dụng mã ưu đãi");
         }
-        if (p.getApplicableCourseId() != null && courseId != null && !Objects.equals(p.getApplicableCourseId(), courseId)) {
+        if (p.getApplicableCourseId() != null && courseId != null
+                && !Objects.equals(p.getApplicableCourseId(), courseId)) {
             throw new BusinessException("Mã ưu đãi này chỉ áp dụng cho khóa học được chỉ định");
         }
         return p;

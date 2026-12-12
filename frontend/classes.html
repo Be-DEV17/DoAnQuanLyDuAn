@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lịch học & Danh sách lớp Yoga – ZenflowYOGA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/pages.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <div class="section-header mb-0">
+          <div>
+            <span class="section-eyebrow">Chương trình trực tiếp • SRS 2.2 & 2.3</span>
+            <h1>Lịch học & Danh sách lớp Yoga</h1>
+            <p class="section-subtitle">Tra cứu các lớp trực tiếp tại phòng tập, thời khóa biểu khai giảng và đăng ký tư vấn xếp lớp phù hợp.</p>
+          </div>
+          <div class="segmented-toggle" role="tablist">
+            <button type="button" id="view-cards-btn" class="active">⊞ Danh sách thẻ</button>
+            <button type="button" id="view-schedule-btn">📅 Lịch khai giảng</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-sm">
+      <div class="container">
+        <!-- Filter Bar -->
+        <div class="filter-bar">
+          <input type="search" id="filter-keyword" class="form-control" style="flex:1.4;min-width:200px;" placeholder="🔍 Tìm tên lớp, mã lớp...">
+          <select id="filter-category" class="form-select" style="flex:1;min-width:150px;">
+            <option value="">Loại hình: Tất cả</option>
+          </select>
+          <select id="filter-level" class="form-select" style="flex:1;min-width:150px;">
+            <option value="">Trình độ: Tất cả</option>
+          </select>
+          <select id="filter-instructor" class="form-select" style="flex:1;min-width:160px;">
+            <option value="">HLV: Tất cả</option>
+          </select>
+          <label class="flex-center text-sm" style="cursor:pointer;white-space:nowrap;">
+            <input type="checkbox" id="filter-open-only" style="accent-color:var(--color-primary);">
+            <span>Chỉ lớp đang mở</span>
+          </label>
+        </div>
+
+        <!-- View 1: Class Cards -->
+        <div id="classes-cards-section">
+          <div class="grid grid-3" id="classes-grid"></div>
+        </div>
+
+        <!-- View 2: Schedule Table -->
+        <div id="classes-schedule-section" class="hidden">
+          <div class="flex-between flex-wrap mb-md">
+            <p class="text-sm text-muted mb-0">Hiển thị trạng thái chỗ trống thực tế (<code>OPEN</code> / <code>FULL</code> / <code>EXPIRED</code> / <code>CANCELLED</code>)</p>
+            <div class="flex gap-sm">
+              <input type="date" id="sched-from" class="form-control" style="width:auto;">
+              <input type="date" id="sched-to" class="form-control" style="width:auto;">
+              <button type="button" class="btn btn-outline btn-sm" id="sched-filter-btn">Lọc ngày</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Ngày & Giờ</th>
+                  <th>Lớp Yoga</th>
+                  <th>Huấn luyện viên</th>
+                  <th>Địa điểm / Hình thức</th>
+                  <th>Sĩ số</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="schedules-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script type="module" src="js/pages/classes.js"></script>
+</body>
+</html>

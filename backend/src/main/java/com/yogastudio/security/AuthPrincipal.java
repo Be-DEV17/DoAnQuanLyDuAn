@@ -17,16 +17,6 @@ public class AuthPrincipal implements UserDetails {
     private final String passwordHash;
     private final List<GrantedAuthority> authorities;
 
-    public AuthPrincipal(Long id, String email, String role) {
-        this.id = id;
-        this.email = email;
-        this.fullName = email;
-        this.role = role;
-        this.status = "ACTIVE";
-        this.passwordHash = "";
-        this.authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role));
-    }
-
     public AuthPrincipal(User user) {
         this.id = user.getId();
         this.email = user.getEmail();

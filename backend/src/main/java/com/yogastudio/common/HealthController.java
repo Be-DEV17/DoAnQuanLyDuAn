@@ -31,9 +31,13 @@ public class HealthController {
         info.put("time", LocalDateTime.now().toString());
         try {
             Integer ok = jdbcTemplate.queryForObject("SELECT 1", Integer.class);
-            Integer auditCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM audit_logs", Integer.class);
+            Integer courseCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM online_courses", Integer.class);
+            Integer classCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM yoga_classes", Integer.class);
+            Integer userCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM users", Integer.class);
             info.put("database", ok != null && ok == 1 ? "UP" : "UNKNOWN");
-            info.put("auditLogsCount", auditCount);
+            info.put("onlineCoursesCount", courseCount);
+            info.put("directClassesCount", classCount);
+            info.put("usersCount", userCount);
         } catch (Exception ex) {
             info.put("database", "DOWN");
             info.put("databaseError", ex.getMessage());
