@@ -69,7 +69,7 @@ public class SecurityConfig {
                         "/h2-console/**", "/actuator/**", "/api/health").permitAll()
                 .requestMatchers("/api/auth/register", "/api/auth/login",
                         "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
-                // Public CMS, Blog, Direct Classes, Schedules, Instructors & Promotions (SRS 2.1, 2.2, 2.3, 2.6, 2.7)
+                // Public CMS, Blog, Direct Classes, Schedules, Instructors & Promotions
                 .requestMatchers(HttpMethod.GET,
                         "/api/site/**",
                         "/api/posts/**",
@@ -78,6 +78,12 @@ public class SecurityConfig {
                         "/api/schedules/**",
                         "/api/promotions/active",
                         "/api/promotions/preview").permitAll()
+                // Public Lead Forms: Consultation, 7-Day Free Course, Contact & Recruitment (SRS 2.4, 2.5, 2.7, 1.3.9)
+                .requestMatchers(HttpMethod.POST,
+                        "/api/leads/consultation",
+                        "/api/free-courses/7-days/register",
+                        "/api/contacts",
+                        "/api/recruitment/apply").permitAll()
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
