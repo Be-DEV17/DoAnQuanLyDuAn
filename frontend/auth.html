@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đăng nhập & Đăng ký – ZenflowYOGA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/pages.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main>
+    <div class="container">
+      <div class="auth-wrapper">
+        <div class="text-center mb-md">
+          <span class="section-eyebrow">Tài khoản ZenflowYOGA</span>
+          <h1 style="font-size:1.75rem;margin-bottom:6px;">Chào mừng trở lại</h1>
+          <p class="text-sm text-muted mb-0">Đăng nhập để học khóa Yoga Online, theo dõi đơn hàng hoặc quản trị hệ thống.</p>
+        </div>
+
+        <div id="auth-banner"></div>
+
+        <div class="tabs" style="justify-content:center;">
+          <button type="button" class="tab-btn active" data-auth-tab="login">Đăng nhập</button>
+          <button type="button" class="tab-btn" data-auth-tab="register">Đăng ký học viên</button>
+          <button type="button" class="tab-btn" data-auth-tab="forgot">Quên mật khẩu</button>
+        </div>
+
+        <!-- Login Tab -->
+        <form id="login-form" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="login-email">Email</label>
+            <input id="login-email" class="form-control" type="email" name="email" required autocomplete="email" placeholder="Nhập địa chỉ email của bạn">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="login-password">Mật khẩu</label>
+            <input id="login-password" class="form-control" type="password" name="password" required autocomplete="current-password" placeholder="Nhập mật khẩu">
+          </div>
+          <div id="login-alert"></div>
+          <button type="submit" class="btn btn-primary btn-block btn-lg">Đăng nhập</button>
+        </form>
+
+        <!-- Register Tab -->
+        <form id="register-form" class="hidden" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="reg-name">Họ và tên *</label>
+            <input id="reg-name" class="form-control" name="fullName" required placeholder="Nguyễn Minh Anh">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="reg-email">Email *</label>
+            <input id="reg-email" class="form-control" type="email" name="email" required placeholder="hocvien@email.com">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="reg-phone">Số điện thoại</label>
+            <input id="reg-phone" class="form-control" name="phone" placeholder="0909 123 456">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="reg-pass">Mật khẩu (tối thiểu 6 ký tự) *</label>
+            <input id="reg-pass" class="form-control" type="password" name="password" required minlength="6" placeholder="Nhập mật khẩu">
+          </div>
+          <div id="register-alert"></div>
+          <button type="submit" class="btn btn-primary btn-block btn-lg">Tạo tài khoản Học viên</button>
+        </form>
+
+        <!-- Forgot & Reset Password Tab -->
+        <div id="forgot-section" class="hidden">
+          <form id="forgot-form" novalidate>
+            <p class="text-sm text-muted">Nhập email đã đăng ký để yêu cầu mã khôi phục mật khẩu (SRS 1.3.14).</p>
+            <div class="form-group">
+              <label class="form-label" for="forgot-email">Email tài khoản *</label>
+              <input id="forgot-email" class="form-control" type="email" name="email" required placeholder="email@domain.com">
+            </div>
+            <div id="forgot-alert"></div>
+            <button type="submit" class="btn btn-outline btn-block">Gửi yêu cầu mã khôi phục</button>
+          </form>
+
+          <hr style="border:none;border-top:1px solid var(--color-border);margin:24px 0;">
+
+          <form id="reset-form" novalidate>
+            <h4 class="mb-sm">Đặt lại mật khẩu mới</h4>
+            <div class="form-group">
+              <label class="form-label" for="reset-token">Mã khôi phục (Token) *</label>
+              <input id="reset-token" class="form-control" name="token" required placeholder="Nhập mã khôi phục đã nhận">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="reset-pass">Mật khẩu mới (tối thiểu 6 ký tự) *</label>
+              <input id="reset-pass" class="form-control" type="password" name="newPassword" required minlength="6" placeholder="Nhập mật khẩu mới">
+            </div>
+            <div id="reset-alert"></div>
+            <button type="submit" class="btn btn-primary btn-block">Xác nhận đặt lại mật khẩu</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script type="module" src="js/pages/auth.js"></script>
+</body>
+</html>
