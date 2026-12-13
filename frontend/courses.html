@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Khóa học Yoga Online (LMS) – ZenflowYOGA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/pages.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <div class="section-header mb-0">
+          <div>
+            <span class="section-eyebrow">Học trực tuyến chủ động • SRS 2.10 – 2.12</span>
+            <h1>Khóa Học Yoga Online (LMS)</h1>
+            <p class="section-subtitle">Xem trước mục lục từng chương, áp dụng mã ưu đãi, thanh toán trực tuyến hoặc chuyển khoản có đối soát minh bạch.</p>
+          </div>
+          <a href="student.html#activate" class="btn btn-outline">🔑 Nhập mã kích hoạt khóa học</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-sm">
+      <div class="container">
+        <div id="courses-promo-strip" class="mb-md"></div>
+
+        <div class="filter-bar">
+          <input type="search" id="course-search" class="form-control" style="flex:1.5;min-width:220px;" placeholder="🔍 Tìm tên khóa học Yoga Online...">
+          <select id="course-category" class="form-select" style="flex:1;min-width:180px;">
+            <option value="">Tất cả danh mục</option>
+          </select>
+          <button type="button" id="course-search-btn" class="btn btn-primary btn-sm">Tìm kiếm</button>
+        </div>
+
+        <div class="grid grid-3" id="courses-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script type="module" src="js/pages/courses.js"></script>
+</body>
+</html>
