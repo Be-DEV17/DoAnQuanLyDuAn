@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZenflowYOGA – Không gian Yoga Chữa Lành & Đào Tạo Online</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/pages.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main>
+    <!-- Hero Slider -->
+    <section class="hero-slider" id="hero-slider" aria-label="Banner nổi bật">
+      <div id="hero-slides-host"></div>
+      <button type="button" class="hero-arrow prev" id="hero-prev" aria-label="Slide trước">‹</button>
+      <button type="button" class="hero-arrow next" id="hero-next" aria-label="Slide tiếp theo">›</button>
+      <div class="hero-dots" id="hero-dots"></div>
+    </section>
+
+    <!-- Featured Direct Classes -->
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <span class="section-eyebrow">Chương trình đào tạo trực tiếp</span>
+            <h2>Các Lớp Học Yoga Tại Phòng Tập</h2>
+            <p class="section-subtitle">Lựa chọn lớp học phù hợp với thể trạng và mục tiêu của bạn. Dữ liệu đồng bộ trực tiếp từ hệ thống.</p>
+          </div>
+          <a href="classes.html" class="btn btn-outline">Xem toàn bộ lớp & lịch tập →</a>
+        </div>
+
+        <div class="filter-pills" id="home-class-filters"></div>
+        <div class="grid grid-3" id="home-classes-grid"></div>
+      </div>
+    </section>
+
+    <!-- Featured Online Courses LMS -->
+    <section class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <span class="section-eyebrow">Học linh hoạt mọi lúc mọi nơi</span>
+            <h2>Khóa Học Yoga Online Chuyên Sâu</h2>
+            <p class="section-subtitle">Lộ trình bài bản theo từng chương, video chất lượng cao có bảo vệ bản quyền, hỗ trợ áp mã ưu đãi khi đặt mua.</p>
+          </div>
+          <a href="courses.html" class="btn btn-primary">Khám phá khóa học Online →</a>
+        </div>
+
+        <div id="home-promo-bar" class="mb-md"></div>
+        <div class="grid grid-3" id="home-courses-grid"></div>
+      </div>
+    </section>
+
+    <!-- Free 7-Day Yoga Course Banner (SRS 2.5) -->
+    <section class="section">
+      <div class="container">
+        <div class="free-course-banner">
+          <div>
+            <span class="badge badge-light" style="margin-bottom:14px;">🎁 Miễn phí 100% • SRS 2.5</span>
+            <h2>Khóa Học Yoga Nền Tảng Miễn Phí 7 Ngày</h2>
+            <p>Dành cho người mới bắt đầu hoặc dân văn phòng cần giải tỏa căng thẳng vai gáy, cải thiện giấc ngủ. Đăng ký một lần để nhận ngay chuỗi 7 video hướng dẫn chi tiết qua email.</p>
+            <div class="flex flex-wrap gap-sm mt-md">
+              <span class="badge badge-dark">✓ 7 Video bài bản</span>
+              <span class="badge badge-dark">✓ 15–20 phút/ngày</span>
+              <span class="badge badge-dark">✓ Hướng dẫn bởi HLV RYT-500</span>
+            </div>
+          </div>
+
+          <div class="free-course-card">
+            <h3 class="mb-sm">Đăng ký nhận 7 video miễn phí</h3>
+            <form id="home-free7-form" novalidate>
+              <div class="form-group">
+                <label class="form-label" for="home-f7-name">Họ và tên *</label>
+                <input id="home-f7-name" class="form-control" name="fullName" autocomplete="name" required placeholder="Nguyễn Minh Anh">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="home-f7-email">Email nhận bài học *</label>
+                <input id="home-f7-email" class="form-control" type="email" name="email" autocomplete="email" required placeholder="ban@email.com">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="home-f7-phone">Số điện thoại</label>
+                <input id="home-f7-phone" class="form-control" name="phone" autocomplete="tel" placeholder="0909 123 456">
+              </div>
+              <div id="home-free7-alert"></div>
+              <button type="submit" class="btn btn-primary btn-block">Nhận khóa học 7 ngày miễn phí</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Services & Instructors -->
+    <section class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <span class="section-eyebrow">Đội ngũ đồng hành</span>
+            <h2>Huấn Luyện Viên ZenflowYOGA</h2>
+            <p class="section-subtitle">Các giảng viên giàu kinh nghiệm với chứng chỉ quốc tế, tận tâm theo sát từng học viên.</p>
+          </div>
+          <a href="instructors.html" class="btn btn-outline">Xem tất cả HLV →</a>
+        </div>
+        <div class="grid grid-3" id="home-instructors-grid"></div>
+      </div>
+    </section>
+
+    <!-- Latest Blog & Public Videos -->
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <span class="section-eyebrow">Tri thức & Cảm hứng sống khỏe</span>
+            <h2>Blog Yoga & Thư Viện Video Công Khai</h2>
+            <p class="section-subtitle">Cập nhật kiến thức thực hành an toàn, nghệ thuật sống chậm và video hướng dẫn tập tại nhà.</p>
+          </div>
+          <a href="blog.html" class="btn btn-outline">Xem tất cả bài viết →</a>
+        </div>
+        <div class="grid grid-3" id="home-posts-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script type="module" src="js/pages/home.js"></script>
+</body>
+</html>
