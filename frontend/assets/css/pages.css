@@ -1,0 +1,385 @@
+/* ==========================================================================
+   ZenflowYOGA Page-Specific Layouts
+   ========================================================================== */
+
+/* Hero Slider (Home) */
+.hero-slider {
+  position: relative;
+  height: clamp(460px, 72vh, 640px);
+  overflow: hidden;
+  background: var(--color-primary-deep);
+}
+
+.hero-slide {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.7s var(--ease);
+  display: flex;
+  align-items: center;
+}
+
+.hero-slide.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.hero-slide-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.62);
+}
+
+.hero-slide-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(22, 34, 29, 0.76) 0%, rgba(22, 34, 29, 0.34) 60%, rgba(22, 34, 29, 0.15) 100%);
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 650px;
+  color: #fff;
+}
+
+.hero-eyebrow {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  margin-bottom: 16px;
+}
+
+.hero-content h1, .hero-content h2 {
+  color: #fff;
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  margin-bottom: 16px;
+}
+
+.hero-content p {
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 1.04rem;
+  margin-bottom: 26px;
+}
+
+.hero-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 1.2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(6px);
+  transition: background 0.2s;
+}
+
+.hero-arrow:hover { background: rgba(255, 255, 255, 0.28); }
+.hero-arrow.prev { left: 20px; }
+.hero-arrow.next { right: 20px; }
+
+.hero-dots {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  gap: 8px;
+}
+
+.hero-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 99px;
+  border: none;
+  background: rgba(255, 255, 255, 0.45);
+  transition: all 0.25s;
+}
+
+.hero-dot.active {
+  width: 28px;
+  background: #fff;
+}
+
+/* Free 7-Day Banner */
+.free-course-banner {
+  background: linear-gradient(135deg, #2B453A 0%, #4A6B5D 100%);
+  color: #fff;
+  border-radius: var(--radius-xl);
+  padding: 40px;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 32px;
+  align-items: center;
+  box-shadow: var(--shadow-md);
+}
+
+.free-course-banner h2 {
+  color: #fff;
+  margin-bottom: 12px;
+}
+
+.free-course-banner p {
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.free-course-card {
+  background: rgba(255, 255, 255, 0.97);
+  color: var(--color-ink);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+}
+
+/* Page Header Strip */
+.page-hero {
+  background: linear-gradient(180deg, var(--color-primary-tint) 0%, var(--color-bg) 100%);
+  border-bottom: 1px solid var(--color-border);
+  padding: 40px 0 32px;
+}
+
+/* View Switcher (Card / Weekly Calendar) */
+.segmented-toggle {
+  display: inline-flex;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  padding: 4px;
+  gap: 4px;
+}
+
+.segmented-toggle button {
+  padding: 7px 16px;
+  border-radius: var(--radius-pill);
+  border: none;
+  background: transparent;
+  color: var(--color-ink-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.segmented-toggle button.active {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+/* Price Display */
+.price-block {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.price-current {
+  font-family: var(--font-serif);
+  font-size: 1.38rem;
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+
+.price-original {
+  font-size: 0.88rem;
+  color: var(--color-ink-muted);
+  text-decoration: line-through;
+}
+
+/* Auth Page */
+.auth-wrapper {
+  max-width: 480px;
+  margin: 48px auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  padding: 36px 32px;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Student Portal Layout */
+.portal-layout {
+  display: grid;
+  grid-template-columns: 270px 1fr;
+  gap: 28px;
+  align-items: start;
+}
+
+.portal-sidebar {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  position: sticky;
+  top: calc(var(--header-height) + 20px);
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 18px;
+}
+
+.sidebar-btn {
+  text-align: left;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  border: none;
+  background: transparent;
+  color: var(--color-ink-secondary);
+  font-weight: 500;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: all var(--duration);
+}
+
+.sidebar-btn:hover {
+  background: var(--color-primary-tint);
+  color: var(--color-primary-dark);
+}
+
+.sidebar-btn.active {
+  background: var(--color-primary);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* Video Learning Workspace (LMS) */
+.lms-layout {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.video-stage {
+  background: #141c18;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  position: relative;
+}
+
+.video-stage video, .video-stage iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+.curriculum-box {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.module-header {
+  padding: 14px 18px;
+  background: var(--color-surface-alt);
+  border-bottom: 1px solid var(--color-border);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.lesson-item {
+  width: 100%;
+  text-align: left;
+  padding: 13px 18px;
+  border: none;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.88rem;
+  color: var(--color-ink);
+  transition: background 0.18s;
+}
+
+.lesson-item:hover { background: var(--color-primary-tint); }
+.lesson-item.active {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+  font-weight: 600;
+}
+
+/* Payment Method Radio Cards */
+.radio-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  margin-bottom: 10px;
+  cursor: pointer;
+  transition: all 0.18s;
+}
+
+.radio-card:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-tint);
+}
+
+.radio-card input {
+  margin-top: 4px;
+  accent-color: var(--color-primary);
+}
+
+/* Admin Console */
+.admin-header-bar {
+  background: var(--color-primary-deep);
+  color: #fff;
+  padding: 28px 0;
+}
+
+.admin-header-bar h1 {
+  color: #fff;
+  font-size: 1.7rem;
+  margin-bottom: 6px;
+}
+
+.admin-header-bar p {
+  color: rgba(255, 255, 255, 0.76);
+  margin-bottom: 0;
+}
+
+.panel-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+}
+
+@media (max-width: 960px) {
+  .free-course-banner,
+  .portal-layout,
+  .lms-layout {
+    grid-template-columns: 1fr;
+  }
+  .portal-sidebar {
+    position: static;
+  }
+}

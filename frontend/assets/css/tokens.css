@@ -1,0 +1,55 @@
+/* ==========================================================================
+   ZenflowYOGA Design System Tokens
+   Inspired by serene editorial yoga studio aesthetic (Sage Forest + Ivory)
+   ========================================================================== */
+:root {
+  /* Brand Palette */
+  --color-primary: #4A6B5D;
+  --color-primary-dark: #365246;
+  --color-primary-deep: #1F2D27;
+  --color-primary-soft: #EBF2EE;
+  --color-primary-tint: #F3F7F4;
+
+  /* Neutrals */
+  --color-bg: #FAF9F6;
+  --color-surface: #FFFFFF;
+  --color-surface-alt: #F4F2EC;
+  --color-border: #E8E5DC;
+  --color-border-strong: #D6D1C4;
+  --color-ink: #1F2A24;
+  --color-ink-secondary: #4E5D55;
+  --color-ink-muted: #76857D;
+
+  /* Semantic Status */
+  --color-success: #2E8B57;
+  --color-success-bg: #E7F6EE;
+  --color-warning: #C97A1B;
+  --color-warning-bg: #FEF4E6;
+  --color-danger: #C0392B;
+  --color-danger-bg: #FDEDEC;
+  --color-info: #2C6E8F;
+  --color-info-bg: #E8F4FA;
+
+  /* Typography */
+  --font-serif: 'Lora', 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Spacing & Layout */
+  --container-max: 1240px;
+  --header-height: 74px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  /* Elevation */
+  --shadow-xs: 0 1px 2px rgba(31, 45, 39, 0.04);
+  --shadow-sm: 0 4px 14px rgba(31, 45, 39, 0.06);
+  --shadow-md: 0 10px 28px rgba(31, 45, 39, 0.09);
+  --shadow-lg: 0 20px 48px rgba(31, 45, 39, 0.14);
+
+  /* Motion */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration: 0.22s;
+}
