@@ -19,13 +19,19 @@ public class LmsController {
     private final CourseService courseService;
     private final OrderService orderService;
     private final EnrollmentService enrollmentService;
+    private final CourseReviewService reviewService;
+    private final CancellationService cancellationService;
 
     public LmsController(CourseService courseService,
                          OrderService orderService,
-                         EnrollmentService enrollmentService) {
+                         EnrollmentService enrollmentService,
+                         CourseReviewService reviewService,
+                         CancellationService cancellationService) {
         this.courseService = courseService;
         this.orderService = orderService;
         this.enrollmentService = enrollmentService;
+        this.reviewService = reviewService;
+        this.cancellationService = cancellationService;
     }
 
     // ===== 2.10 Danh mục & Chi tiết Khóa học Online (Public) =====
@@ -111,5 +117,59 @@ public class LmsController {
                                                            @PathVariable Long lessonId,
                                                            @RequestBody LmsDtos.ProgressUpdateRequest req) {
         return ApiResponse.ok(enrollmentService.updateProgress(user.getId(), lessonId, req), "Đã lưu tiến độ học tập");
+    }
+
+    // ===== Đánh giá thực tế từ Học viên đã mua & tham gia học =====
+
+    @GetMapping("/courses/{courseId}/reviews")
+    @Operation(summary = "Xem danh sách đánh giá thực tế và điểm trung bình của khóa học")
+    public ApiResponse<CourseReviewService.ReviewSummaryDto> listCourseReviews(@PathVariable Long courseId) {
+        return ApiResponse.ok(reviewService.getCourseReviews(courseId));
+    }
+
+    @GetMapping("/courses/{courseId}/reviews/eligibility")
+    @Operation(summary = "Kiểm tra điều kiện gửi đánh giá thực tế (phải đã mua & đã tham gia học ít nhất 1 bài)")
+    public ApiResponse<CourseReviewService.ReviewEligibilityDto> checkReviewEligibility(
+            @AuthenticationPrincipal AuthPrincipal user,
+            @PathVariable Long courseId) {
+        return ApiResponse.ok(reviewService.checkEligibility(user.getId(), courseId));
+    }
+
+    @PostMapping("/courses/{courseId}/reviews")
+    @Operation(summary = "Học viên đã mua và tham gia học gửi/cập nhật đánh giá thực tế (1-5 sao)")
+    public ApiResponse<CourseReviewService.ReviewItemDto> submitCourseReview(
+            @AuthenticationPrincipal AuthPrincipal user,
+            @PathVariable Long courseId,
+            @Valid @RequestBody LmsDtos.SubmitReviewRequest req) {
+        return ApiResponse.ok(reviewService.submitReview(user.getId(), courseId, req.rating(), req.comment()),
+                "Đã lưu đánh giá thực tế của bạn");
+    }
+
+    // ===== Yêu cầu hủy gói & hoàn tiền theo số buổi đã sử dụng =====
+
+    @GetMapping("/enrollments/{enrollmentId}/cancel-preview")
+    @Operation(summary = "Xem trước bảng tính khấu trừ theo số buổi đã sử dụng và số tiền hoàn dự kiến")
+    public ApiResponse<CancellationService.RefundCalculation> previewCancellation(
+            @AuthenticationPrincipal AuthPrincipal user,
+            @PathVariable Long enrollmentId) {
+        return ApiResponse.ok(cancellationService.previewCancellation(user.getId(), enrollmentId));
+    }
+
+    @PostMapping("/enrollments/{enrollmentId}/cancel-request")
+    @Operation(summary = "Hội viên gửi yêu cầu hủy gói khi còn hiệu lực (không tự hủy, chờ phê duyệt)")
+    public ApiResponse<CancellationService.CancellationRequestDto> submitCancelRequest(
+            @AuthenticationPrincipal AuthPrincipal user,
+            @PathVariable Long enrollmentId,
+            @RequestBody(required = false) LmsDtos.CancelEnrollmentRequest req) {
+        String reason = req != null ? req.reason() : null;
+        return ApiResponse.ok(cancellationService.submitCancellationRequest(user.getId(), enrollmentId, reason),
+                "Đã gửi yêu cầu hủy gói. Gói vẫn giữ hiệu lực cho đến khi nhân viên có thẩm quyền phê duyệt.");
+    }
+
+    @GetMapping("/cancellation-requests/my")
+    @Operation(summary = "Xem lịch sử yêu cầu hủy gói, số buổi đã dùng, khấu trừ và trạng thái hoàn tiền")
+    public ApiResponse<List<CancellationService.CancellationRequestDto>> listMyCancellationRequests(
+            @AuthenticationPrincipal AuthPrincipal user) {
+        return ApiResponse.ok(cancellationService.listMyRequests(user.getId()));
     }
 }

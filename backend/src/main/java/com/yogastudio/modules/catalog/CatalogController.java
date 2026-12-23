@@ -2,9 +2,11 @@ package com.yogastudio.modules.catalog;
 
 import com.yogastudio.common.ApiResponse;
 import com.yogastudio.common.PageResponse;
+import com.yogastudio.security.AuthPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -66,6 +68,41 @@ public class CatalogController {
             @RequestParam(required = false) Long classId,
             @RequestParam(required = false) String location) {
         return ApiResponse.ok(catalogService.listSchedules(from, to, classId, location));
+    }
+
+    @GetMapping("/schedules/my")
+    @Operation(summary = "Danh sách lịch lớp trực tiếp học viên đã đăng ký & trạng thái thanh toán")
+    public ApiResponse<List<CatalogDtos.ClassRegistrationDto>> mySchedules(@AuthenticationPrincipal AuthPrincipal user) {
+        return ApiResponse.ok(catalogService.listMyRegisteredSchedules(user.getId()));
+    }
+
+    @PostMapping("/schedules/{scheduleId}/register")
+    @Operation(summary = "Học viên đăng ký tham gia lịch lớp trực tiếp (hỗ trợ áp mã ưu đãi & chọn thanh toán online)")
+    public ApiResponse<CatalogDtos.ClassRegistrationDto> registerSchedule(
+            @AuthenticationPrincipal AuthPrincipal user,
+            @PathVariable Long scheduleId,
+            @RequestBody(required = false) CatalogDtos.RegisterScheduleRequest req) {
+        return ApiResponse.ok(catalogService.registerForSchedule(user.getId(), scheduleId, req),
+                "Đăng ký tham gia lớp thành công!");
+    }
+
+    @PostMapping("/schedules/{scheduleId}/pay")
+    @Operation(summary = "Thanh toán online / chuyển khoản / tiền mặt cho gói lớp trực tiếp đã đăng ký")
+    public ApiResponse<CatalogDtos.ClassRegistrationDto> payScheduleRegistration(
+            @AuthenticationPrincipal AuthPrincipal user,
+            @PathVariable Long scheduleId,
+            @RequestBody(required = false) CatalogDtos.PayScheduleRequest req) {
+        return ApiResponse.ok(catalogService.payClassRegistration(user.getId(), scheduleId, req),
+                "Đã cập nhật thanh toán cho gói lớp học!");
+    }
+
+    @DeleteMapping("/schedules/{scheduleId}/register")
+    @Operation(summary = "Học viên hủy đăng ký lịch lớp trực tiếp (tự động hoàn lại chỗ trống thật)")
+    public ApiResponse<CatalogDtos.ClassRegistrationDto> cancelScheduleRegistration(
+            @AuthenticationPrincipal AuthPrincipal user,
+            @PathVariable Long scheduleId) {
+        return ApiResponse.ok(catalogService.cancelScheduleRegistration(user.getId(), scheduleId),
+                "Đã hủy đăng ký lịch lớp thành công");
     }
 
     @GetMapping("/promotions/active")

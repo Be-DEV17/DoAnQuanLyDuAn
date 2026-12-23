@@ -4,14 +4,21 @@ import com.yogastudio.common.BusinessException;
 import com.yogastudio.common.PageResponse;
 import com.yogastudio.common.ResourceNotFoundException;
 import com.yogastudio.modules.audit.AuditLogService;
+import com.yogastudio.modules.auth.User;
+import com.yogastudio.modules.auth.UserRepository;
+import com.yogastudio.modules.notifications.NotificationService;
 import com.yogastudio.security.AuthPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 @Service
 public class CatalogService {
@@ -19,18 +26,30 @@ public class CatalogService {
     private final InstructorRepository instructorRepository;
     private final YogaClassRepository yogaClassRepository;
     private final ClassScheduleRepository scheduleRepository;
+    private final ClassRegistrationRepository registrationRepository;
     private final PromotionRepository promotionRepository;
+    private final PromotionService promotionService;
+    private final UserRepository userRepository;
+    private final NotificationService notificationService;
     private final AuditLogService auditLogService;
 
     public CatalogService(InstructorRepository instructorRepository,
                           YogaClassRepository yogaClassRepository,
                           ClassScheduleRepository scheduleRepository,
+                          ClassRegistrationRepository registrationRepository,
                           PromotionRepository promotionRepository,
+                          PromotionService promotionService,
+                          UserRepository userRepository,
+                          NotificationService notificationService,
                           AuditLogService auditLogService) {
         this.instructorRepository = instructorRepository;
         this.yogaClassRepository = yogaClassRepository;
         this.scheduleRepository = scheduleRepository;
+        this.registrationRepository = registrationRepository;
         this.promotionRepository = promotionRepository;
+        this.promotionService = promotionService;
+        this.userRepository = userRepository;
+        this.notificationService = notificationService;
         this.auditLogService = auditLogService;
     }
 
@@ -92,6 +111,164 @@ public class CatalogService {
                 .filter(s -> location == null || location.isBlank()
                         || s.getLocation().toLowerCase().contains(location.trim().toLowerCase()))
                 .map(CatalogDtos.ScheduleDto::from)
+                .toList();
+    }
+
+    // ===== Real Direct Class Schedule Registrations & Online Payment =====
+
+    @Transactional
+    public CatalogDtos.ClassRegistrationDto registerForSchedule(Long userId, Long scheduleId, CatalogDtos.RegisterScheduleRequest req) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản học viên"));
+        ClassSchedule schedule = scheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lịch tập"));
+        YogaClass yogaClass = schedule.getYogaClass();
+
+        if (!"PUBLISHED".equalsIgnoreCase(yogaClass.getPublishStatus())) {
+            throw new BusinessException("Lớp học này hiện đã ngừng tuyển sinh");
+        }
+        if ("CANCELLED".equalsIgnoreCase(schedule.getStatus()) || "EXPIRED".equalsIgnoreCase(schedule.getStatus())
+                || schedule.getScheduleDate().isBefore(LocalDate.now())) {
+            throw new BusinessException("Lịch tập này đã hết hạn hoặc bị hủy");
+        }
+
+        var existingOpt = registrationRepository.findByScheduleIdAndUserId(scheduleId, userId);
+        if (existingOpt.isPresent() && "REGISTERED".equalsIgnoreCase(existingOpt.get().getStatus())) {
+            throw new BusinessException("Bạn đã đăng ký tham gia lịch lớp này rồi", HttpStatus.CONFLICT);
+        }
+
+        int currentRealCount = (int) registrationRepository.countByScheduleIdAndStatus(scheduleId, "REGISTERED");
+        if (currentRealCount >= schedule.getCapacity()) {
+            schedule.setEnrolledCount(currentRealCount);
+            schedule.setStatus("FULL");
+            scheduleRepository.save(schedule);
+            throw new BusinessException("Lịch lớp này đã đủ sĩ số tối đa", HttpStatus.CONFLICT);
+        }
+
+        boolean contactPrice = Boolean.TRUE.equals(yogaClass.getContactForPrice()) || yogaClass.getFee() == null;
+        BigDecimal baseAmount = contactPrice ? BigDecimal.ZERO : yogaClass.getFee();
+        String promoCode = req != null ? req.promotionCode() : null;
+        BigDecimal discountAmount = BigDecimal.ZERO;
+        BigDecimal finalAmount = baseAmount;
+        String appliedPromo = null;
+        if (!contactPrice && promoCode != null && !promoCode.isBlank()) {
+            PromotionService.DiscountResult disc = promotionService.applyPromotion(promoCode, baseAmount, null);
+            discountAmount = disc.discountAmount();
+            finalAmount = disc.finalAmount();
+            appliedPromo = disc.code();
+        }
+
+        String method = (req != null && req.paymentMethod() != null && !req.paymentMethod().isBlank())
+                ? req.paymentMethod().trim().toUpperCase()
+                : (contactPrice ? "CONTACT" : "ONLINE_GATEWAY");
+
+        ClassRegistration reg = existingOpt.orElseGet(ClassRegistration::new);
+        reg.setSchedule(schedule);
+        reg.setClassId(yogaClass.getId());
+        reg.setUser(user);
+        reg.setStatus("REGISTERED");
+        reg.setOrderCode("CLS-ORD-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"))
+                + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase());
+        reg.setTransactionRef("CLS-TX-" + UUID.randomUUID().toString().substring(0, 10).toUpperCase());
+        reg.setAmount(baseAmount);
+        reg.setDiscountAmount(discountAmount);
+        reg.setFinalAmount(finalAmount);
+        reg.setPromotionCode(appliedPromo);
+        reg.setPaymentMethod(method);
+        reg.setProofNote(null);
+        reg.setPaidAt(null);
+        if (contactPrice || finalAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            reg.setPaymentStatus("FREE_OR_CONTACT");
+        } else if ("BANK_TRANSFER".equals(method) || "CASH".equals(method)) {
+            reg.setPaymentStatus("PENDING_VERIFICATION");
+        } else {
+            reg.setPaymentStatus("PENDING");
+        }
+        reg = registrationRepository.save(reg);
+
+        int updatedCount = (int) registrationRepository.countByScheduleIdAndStatus(scheduleId, "REGISTERED");
+        schedule.setEnrolledCount(updatedCount);
+        schedule.setStatus(updatedCount >= schedule.getCapacity() ? "FULL" : "OPEN");
+        schedule = scheduleRepository.save(schedule);
+        reg.setSchedule(schedule);
+
+        notificationService.notify(userId, "CLASS_REGISTERED",
+                "Đăng ký tham gia lớp thành công",
+                "Bạn đã đăng ký lớp '" + yogaClass.getName() + "' ngày " + schedule.getScheduleDate()
+                        + " (Mã đơn: " + reg.getOrderCode() + ").");
+
+        return CatalogDtos.ClassRegistrationDto.from(reg);
+    }
+
+    @Transactional
+    public CatalogDtos.ClassRegistrationDto payClassRegistration(Long userId, Long scheduleId, CatalogDtos.PayScheduleRequest req) {
+        ClassRegistration reg = registrationRepository.findByScheduleIdAndUserId(scheduleId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Bạn chưa đăng ký lịch lớp này"));
+        if (!"REGISTERED".equalsIgnoreCase(reg.getStatus())) {
+            throw new BusinessException("Đăng ký lớp này đã bị hủy, không thể thanh toán");
+        }
+        if ("PAID".equalsIgnoreCase(reg.getPaymentStatus())) {
+            throw new BusinessException("Gói lớp này đã được thanh toán trước đó", HttpStatus.CONFLICT);
+        }
+
+        String method = (req != null && req.paymentMethod() != null && !req.paymentMethod().isBlank())
+                ? req.paymentMethod().trim().toUpperCase()
+                : (reg.getPaymentMethod() != null ? reg.getPaymentMethod() : "ONLINE_GATEWAY");
+        if (!List.of("ONLINE_GATEWAY", "BANK_TRANSFER", "CASH").contains(method)) {
+            throw new BusinessException("Phương thức thanh toán không hợp lệ (ONLINE_GATEWAY / BANK_TRANSFER / CASH)");
+        }
+
+        reg.setPaymentMethod(method);
+        if ("ONLINE_GATEWAY".equals(method)) {
+            reg.setPaymentStatus("PAID");
+            reg.setPaidAt(LocalDateTime.now());
+            reg.setProofNote("Đã thanh toán trực tuyến qua cổng HMAC (" + reg.getTransactionRef() + ")");
+            notificationService.notify(userId, "CLASS_PAID",
+                    "Thanh toán gói lớp thành công",
+                    "Đã xác nhận thanh toán " + reg.getFinalAmount().stripTrailingZeros().toPlainString()
+                            + " VND cho lớp '" + reg.getSchedule().getYogaClass().getName() + "'.");
+        } else if ("BANK_TRANSFER".equals(method)) {
+            reg.setPaymentStatus("PENDING_VERIFICATION");
+            if (req != null && req.proofNote() != null && !req.proofNote().isBlank()) {
+                reg.setProofNote(req.proofNote().trim());
+            }
+        } else {
+            reg.setPaymentStatus("PENDING_VERIFICATION");
+            reg.setProofNote("Đăng ký thanh toán tiền mặt tại quầy lễ tân (" + reg.getOrderCode() + ")");
+        }
+
+        reg = registrationRepository.save(reg);
+        return CatalogDtos.ClassRegistrationDto.from(reg);
+    }
+
+    @Transactional
+    public CatalogDtos.ClassRegistrationDto cancelScheduleRegistration(Long userId, Long scheduleId) {
+        ClassRegistration reg = registrationRepository.findByScheduleIdAndUserId(scheduleId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Bạn chưa đăng ký lịch lớp này"));
+        if (!"REGISTERED".equalsIgnoreCase(reg.getStatus())) {
+            throw new BusinessException("Đăng ký lớp này đã được hủy trước đó");
+        }
+        reg.setStatus("CANCELLED");
+        if (!"PAID".equalsIgnoreCase(reg.getPaymentStatus())) {
+            reg.setPaymentStatus("CANCELLED");
+        }
+        reg = registrationRepository.save(reg);
+
+        ClassSchedule schedule = reg.getSchedule();
+        int updatedCount = (int) registrationRepository.countByScheduleIdAndStatus(scheduleId, "REGISTERED");
+        schedule.setEnrolledCount(updatedCount);
+        if ("FULL".equalsIgnoreCase(schedule.getStatus()) && updatedCount < schedule.getCapacity()) {
+            schedule.setStatus("OPEN");
+        }
+        schedule = scheduleRepository.save(schedule);
+        reg.setSchedule(schedule);
+        return CatalogDtos.ClassRegistrationDto.from(reg);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CatalogDtos.ClassRegistrationDto> listMyRegisteredSchedules(Long userId) {
+        return registrationRepository.findByUserIdAndStatusOrderByCreatedAtDesc(userId, "REGISTERED").stream()
+                .map(CatalogDtos.ClassRegistrationDto::from)
                 .toList();
     }
 

@@ -22,9 +22,14 @@ public class LmsDtos {
             String introVideoUrl, BigDecimal price, BigDecimal salePrice, BigDecimal effectivePrice,
             boolean contactForPrice, String priceDisplay,
             String accessType, Integer accessDurationDays, String accessDisplay,
-            String status, boolean purchasable, Long version
+            String status, boolean purchasable, Long version,
+            Double averageRating, long reviewCount
     ) {
         public static CourseSummaryDto from(OnlineCourse c) {
+            return from(c, null, 0L);
+        }
+
+        public static CourseSummaryDto from(OnlineCourse c, Double averageRating, long reviewCount) {
             boolean contact = Boolean.TRUE.equals(c.getContactForPrice()) || c.getPrice() == null;
             BigDecimal eff = c.getEffectivePrice();
             String priceDisplay = contact ? "Liên hệ" : eff.stripTrailingZeros().toPlainString() + " VND";
@@ -39,7 +44,8 @@ public class LmsDtos {
                     c.getSummary(), c.getThumbnailUrl(), c.getIntroVideoUrl(),
                     contact ? null : c.getPrice(), contact ? null : c.getSalePrice(), eff,
                     contact, priceDisplay, c.getAccessType(), c.getAccessDurationDays(), accessDisplay,
-                    c.getStatus(), purchasable, c.getVersion()
+                    c.getStatus(), purchasable, c.getVersion(),
+                    averageRating, reviewCount
             );
         }
     }
@@ -67,14 +73,20 @@ public class LmsDtos {
     public record EnrollmentDto(
             Long id, Long userId, String studentEmail, Long courseId, String courseCode, String courseTitle,
             String thumbnailUrl, String grantSource, String status, LocalDateTime grantedAt,
-            LocalDateTime expiresAt, String revokedReason, Integer progressPercent
+            LocalDateTime expiresAt, String revokedReason, Integer progressPercent,
+            boolean pendingCancellation
     ) {
         public static EnrollmentDto from(CourseEnrollment e) {
+            return from(e, false);
+        }
+
+        public static EnrollmentDto from(CourseEnrollment e, boolean pendingCancellation) {
             return new EnrollmentDto(
                     e.getId(), e.getUser().getId(), e.getUser().getEmail(),
                     e.getCourse().getId(), e.getCourse().getCode(), e.getCourse().getTitle(),
                     e.getCourse().getThumbnailUrl(), e.getGrantSource(), e.getStatus(),
-                    e.getGrantedAt(), e.getExpiresAt(), e.getRevokedReason(), e.getProgressPercent()
+                    e.getGrantedAt(), e.getExpiresAt(), e.getRevokedReason(), e.getProgressPercent(),
+                    pendingCancellation
             );
         }
     }
@@ -156,5 +168,18 @@ public class LmsDtos {
     public record ProgressUpdateRequest(
             Integer watchedSeconds,
             Boolean completed
+    ) {}
+
+    public record SubmitReviewRequest(
+            @NotNull(message = "Vui lòng chọn số sao đánh giá (1-5)") Integer rating,
+            String comment
+    ) {}
+
+    public record CancelEnrollmentRequest(
+            String reason
+    ) {}
+
+    public record ReviewCancellationRequest(
+            String reviewNote
     ) {}
 }
