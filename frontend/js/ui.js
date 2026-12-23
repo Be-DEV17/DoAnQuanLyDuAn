@@ -2,6 +2,7 @@ import { API_BASE_URL, ROLE_LABELS, FALLBACK_IMAGES, CLASS_CATEGORY_IMAGES } fro
 import { getUser, isLoggedIn, isBackofficeUser, performLogout } from './auth-state.js';
 import { getFavorites, removeFavorite } from './favorites.js';
 import { api, applyFormErrors } from './api.js';
+import { mountChatbotWidget } from './chatbot-widget.js';
 
 export function escapeHtml(str) {
   if (str === null || str === undefined) return '';
@@ -151,7 +152,11 @@ const HUMAN_LABELS = {
   WEBSITE: 'Website',
   WEBSITE_MODAL: 'Biểu mẫu nhanh Website',
   HOME_BANNER: 'Banner Trang chủ',
-  CONTACT_PAGE: 'Trang Liên hệ'
+  CONTACT_PAGE: 'Trang Liên hệ',
+  CHATBOT: 'Chatbot AI',
+  ADMIN_COPILOT: 'Admin AI Copilot',
+  CUSTOMER: 'Khách hàng',
+  ADMIN: 'Quản trị'
 };
 
 export function formatLabel(code, fallback = '—') {
@@ -179,7 +184,12 @@ export function statusBadge(status) {
     COMPLETED: ['Hoàn tất', 'badge-success'],
     APPROVED: ['Đã duyệt', 'badge-success'],
     CONVERTED: ['Đã chuyển đổi', 'badge-success'],
+    LEAD_CAPTURED: ['Đã thu Lead', 'badge-success'],
     SENT: ['Đã gửi', 'badge-success'],
+    GEMINI_AI: ['Gemini AI', 'badge-primary'],
+    DB_KNOWLEDGE_ENGINE: ['Tra cứu DB', 'badge-info'],
+    CUSTOMER: ['Khách hàng', 'badge-info'],
+    ADMIN: ['Quản trị', 'badge-primary'],
     DRAFT: ['Bản nháp', 'badge-neutral'],
     NEW: ['Mới tiếp nhận', 'badge-info'],
     CONTACTED: ['Đã liên hệ', 'badge-info'],
@@ -421,6 +431,9 @@ export function mountLayout(activePage = '') {
     btn.addEventListener('click', () => openConsultationModal());
     document.body.appendChild(btn);
   }
+
+  // Mount Role-Aware AI Chatbot Widget (Customer mode on public/student pages, Admin Copilot on admin.html)
+  mountChatbotWidget(activePage);
 }
 
 async function hydrateHeaderPendingOrders() {

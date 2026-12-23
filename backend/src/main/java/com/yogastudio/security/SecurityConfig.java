@@ -88,6 +88,13 @@ public class SecurityConfig {
                         "/api/free-courses/7-days/register",
                         "/api/contacts",
                         "/api/recruitment/apply").permitAll()
+                // Public Customer Chatbot AI (optional JWT handled by JwtAuthenticationFilter)
+                .requestMatchers(HttpMethod.GET,
+                        "/api/chatbot/suggestions",
+                        "/api/chatbot/sessions/*").permitAll()
+                .requestMatchers(HttpMethod.POST,
+                        "/api/chatbot/message",
+                        "/api/chatbot/lead").permitAll()
                 // Online payment gateway callback/return (SRS 2.12)
                 .requestMatchers("/api/payments/gateway/callback", "/api/payments/gateway/return").permitAll()
                 // Strict role-based admin separation enforced both here and via @PreAuthorize (SRS 1.4.1)
