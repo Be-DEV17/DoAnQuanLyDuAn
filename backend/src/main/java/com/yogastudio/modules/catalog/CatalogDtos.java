@@ -116,4 +116,41 @@ public class CatalogDtos {
             @NotNull(message = "Ngày kết thúc không được để trống") LocalDate validUntil,
             Boolean active
     ) {}
+
+    public record RegisterScheduleRequest(
+            String promotionCode,
+            String paymentMethod
+    ) {}
+
+    public record PayScheduleRequest(
+            String paymentMethod,
+            String proofNote
+    ) {}
+
+    public record ClassRegistrationDto(
+            Long registrationId, Long id, Long classId, String classCode, String className,
+            String category, String level, String instructorName,
+            LocalDate scheduleDate, LocalTime startTime, LocalTime endTime,
+            String location, String learningFormat,
+            Integer capacity, Integer enrolledCount, int availableSlots,
+            String scheduleStatus, String registrationStatus,
+            String orderCode, BigDecimal amount, BigDecimal discountAmount, BigDecimal finalAmount,
+            String promotionCode, String paymentMethod, String paymentStatus,
+            String transactionRef, String proofNote, java.time.LocalDateTime paidAt
+    ) {
+        public static ClassRegistrationDto from(ClassRegistration r) {
+            ScheduleDto s = ScheduleDto.from(r.getSchedule());
+            return new ClassRegistrationDto(
+                    r.getId(), s.id(), s.classId(), s.classCode(), s.className(),
+                    s.category(), s.level(), s.instructorName(),
+                    s.scheduleDate(), s.startTime(), s.endTime(),
+                    s.location(), s.learningFormat(),
+                    s.capacity(), s.enrolledCount(), s.availableSlots(),
+                    s.status(), r.getStatus(),
+                    r.getOrderCode(), r.getAmount(), r.getDiscountAmount(), r.getFinalAmount(),
+                    r.getPromotionCode(), r.getPaymentMethod(), r.getPaymentStatus(),
+                    r.getTransactionRef(), r.getProofNote(), r.getPaidAt()
+            );
+        }
+    }
 }

@@ -29,6 +29,7 @@ public class EnrollmentService {
     private final CourseModuleRepository moduleRepository;
     private final CourseLessonRepository lessonRepository;
     private final LessonProgressRepository progressRepository;
+    private final CancellationRequestRepository cancellationRequestRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
     private final EmailService emailService;
@@ -41,6 +42,7 @@ public class EnrollmentService {
                              CourseModuleRepository moduleRepository,
                              CourseLessonRepository lessonRepository,
                              LessonProgressRepository progressRepository,
+                             CancellationRequestRepository cancellationRequestRepository,
                              UserRepository userRepository,
                              NotificationService notificationService,
                              EmailService emailService,
@@ -52,6 +54,7 @@ public class EnrollmentService {
         this.moduleRepository = moduleRepository;
         this.lessonRepository = lessonRepository;
         this.progressRepository = progressRepository;
+        this.cancellationRequestRepository = cancellationRequestRepository;
         this.userRepository = userRepository;
         this.notificationService = notificationService;
         this.emailService = emailService;
@@ -152,7 +155,12 @@ public class EnrollmentService {
                 enrollmentRepository.save(e);
             }
         }
-        return list.stream().map(LmsDtos.EnrollmentDto::from).toList();
+        return list.stream()
+                .map(e -> LmsDtos.EnrollmentDto.from(
+                        e,
+                        cancellationRequestRepository.existsByEnrollmentIdAndRequestStatus(e.getId(), "PENDING_APPROVAL")
+                ))
+                .toList();
     }
 
     /**
@@ -334,6 +342,9 @@ public class EnrollmentService {
     public CourseEnrollment requireActiveEnrollment(Long userId, Long courseId) {
         CourseEnrollment e = enrollmentRepository.findByUserIdAndCourseId(userId, courseId)
                 .orElseThrow(() -> new BusinessException("Bạn chưa đăng ký hoặc chưa được cấp quyền học khóa học này", HttpStatus.FORBIDDEN));
+        if ("CANCELLED".equalsIgnoreCase(e.getStatus())) {
+            throw new BusinessException("Gói/khóa học này đã bị hủy sau khi phê duyệt yêu cầu hủy và không thể tiếp tục sử dụng", HttpStatus.FORBIDDEN);
+        }
         if ("REVOKED".equalsIgnoreCase(e.getStatus())) {
             throw new BusinessException("Quyền học của bạn đã bị thu hồi: " + (e.getRevokedReason() != null ? e.getRevokedReason() : "Liên hệ hỗ trợ"), HttpStatus.FORBIDDEN);
         }

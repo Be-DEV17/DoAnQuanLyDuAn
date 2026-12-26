@@ -6,6 +6,8 @@ import com.yogastudio.modules.audit.AuditLogService;
 import com.yogastudio.modules.auth.User;
 import com.yogastudio.modules.auth.UserRepository;
 import com.yogastudio.modules.catalog.PromotionService;
+import com.yogastudio.modules.payments.Payment;
+import com.yogastudio.modules.payments.PaymentRepository;
 import com.yogastudio.security.AuthPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -29,6 +31,7 @@ public class OrderService {
     private final UserRepository userRepository;
     private final PromotionService promotionService;
     private final EnrollmentService enrollmentService;
+    private final PaymentRepository paymentRepository;
     private final AuditLogService auditLogService;
 
     public OrderService(CourseOrderRepository orderRepository,
@@ -37,6 +40,7 @@ public class OrderService {
                         UserRepository userRepository,
                         PromotionService promotionService,
                         EnrollmentService enrollmentService,
+                        PaymentRepository paymentRepository,
                         AuditLogService auditLogService) {
         this.orderRepository = orderRepository;
         this.courseRepository = courseRepository;
@@ -44,6 +48,7 @@ public class OrderService {
         this.userRepository = userRepository;
         this.promotionService = promotionService;
         this.enrollmentService = enrollmentService;
+        this.paymentRepository = paymentRepository;
         this.auditLogService = auditLogService;
     }
 
@@ -127,12 +132,22 @@ public class OrderService {
         if (!Objects.equals(order.getUser().getId(), userId)) {
             throw new BusinessException("Bạn không có quyền hủy đơn hàng của tài khoản khác", HttpStatus.FORBIDDEN);
         }
-        if (!List.of("PENDING", "FAILED").contains(order.getStatus().toUpperCase())) {
-            throw new BusinessException("Chỉ có thể hủy đơn hàng đang ở trạng thái chờ thanh toán");
+        if (!List.of("PENDING", "FAILED", "AWAITING_VERIFICATION").contains(order.getStatus().toUpperCase())) {
+            throw new BusinessException("Chỉ có thể hủy đơn hàng đang ở trạng thái chờ thanh toán hoặc chờ đối soát");
         }
         order.setStatus("CANCELLED");
         order.setNote("Học viên tự hủy đơn");
-        return LmsDtos.OrderDto.from(orderRepository.save(order));
+        CourseOrder saved = orderRepository.save(order);
+
+        List<Payment> payments = paymentRepository.findByOrderIdOrderByCreatedAtDesc(saved.getId());
+        for (Payment p : payments) {
+            if (List.of("PENDING", "PENDING_VERIFICATION", "NEED_MORE_INFO").contains(p.getStatus().toUpperCase())) {
+                p.setStatus("CANCELLED");
+                p.setVerificationNote("Hủy tự động do học viên hủy đơn hàng");
+                paymentRepository.save(p);
+            }
+        }
+        return LmsDtos.OrderDto.from(saved);
     }
 
     // ===== Admin / Accountant Order Management (SRS 2.18) =====

@@ -71,6 +71,8 @@ public class SecurityConfig {
                 // Auth public (SRS 2.8, 2.9, 1.3.14)
                 .requestMatchers("/api/auth/register", "/api/auth/login",
                         "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
+                // Authenticated student schedule registrations & online class payment
+                .requestMatchers("/api/schedules/my", "/api/schedules/*/register", "/api/schedules/*/pay").authenticated()
                 // Public Website & CMS (SRS 2.1, 2.2, 2.3, 2.6, 2.7, 2.10)
                 .requestMatchers(HttpMethod.GET,
                         "/api/site/**",
@@ -81,7 +83,9 @@ public class SecurityConfig {
                         "/api/promotions/active",
                         "/api/promotions/preview",
                         "/api/courses",
-                        "/api/courses/*").permitAll()
+                        "/api/courses/*",
+                        "/api/courses/*/reviews",
+                        "/uploads/**").permitAll()
                 // Public Lead Forms (SRS 2.4, 2.5, 2.7, 1.3.9)
                 .requestMatchers(HttpMethod.POST,
                         "/api/leads/consultation",

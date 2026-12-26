@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @Service
@@ -19,17 +20,20 @@ public class CourseService {
     private final CourseModuleRepository moduleRepository;
     private final CourseLessonRepository lessonRepository;
     private final InstructorRepository instructorRepository;
+    private final CourseReviewService reviewService;
     private final AuditLogService auditLogService;
 
     public CourseService(OnlineCourseRepository courseRepository,
                          CourseModuleRepository moduleRepository,
                          CourseLessonRepository lessonRepository,
                          InstructorRepository instructorRepository,
+                         CourseReviewService reviewService,
                          AuditLogService auditLogService) {
         this.courseRepository = courseRepository;
         this.moduleRepository = moduleRepository;
         this.lessonRepository = lessonRepository;
         this.instructorRepository = instructorRepository;
+        this.reviewService = reviewService;
         this.auditLogService = auditLogService;
     }
 
@@ -37,12 +41,16 @@ public class CourseService {
 
     @Transactional(readOnly = true)
     public List<LmsDtos.CourseSummaryDto> listPublicCourses(String category, String keyword) {
+        Map<Long, CourseReviewService.RatingStats> statsMap = reviewService.computeAllRatingStats();
         return courseRepository.findByStatusInOrderByIdAsc(List.of("PUBLISHED", "DISCONTINUED")).stream()
                 .filter(c -> category == null || category.isBlank() || c.getCategory().equalsIgnoreCase(category.trim()))
                 .filter(c -> keyword == null || keyword.isBlank()
                         || c.getTitle().toLowerCase().contains(keyword.trim().toLowerCase())
                         || (c.getSummary() != null && c.getSummary().toLowerCase().contains(keyword.trim().toLowerCase())))
-                .map(LmsDtos.CourseSummaryDto::from)
+                .map(c -> {
+                    CourseReviewService.RatingStats st = statsMap.get(c.getId());
+                    return LmsDtos.CourseSummaryDto.from(c, st != null ? st.averageRating() : null, st != null ? st.reviewCount() : 0L);
+                })
                 .toList();
     }
 
@@ -69,7 +77,11 @@ public class CourseService {
             return new LmsDtos.PublicModuleOutlineDto(m.getId(), m.getTitle(), m.getSortOrder(), lessons);
         }).toList();
 
-        return new LmsDtos.CourseDetailDto(LmsDtos.CourseSummaryDto.from(course), course.getDescription(), outline);
+        CourseReviewService.ReviewSummaryDto revSummary = reviewService.getCourseReviews(course.getId());
+        return new LmsDtos.CourseDetailDto(
+                LmsDtos.CourseSummaryDto.from(course, revSummary.averageRating(), revSummary.totalReviews()),
+                course.getDescription(), outline
+        );
     }
 
     // ===== Admin Course Manager CRUD (SRS 1.3.23, 2.17 — Version Check + Audit Log) =====
