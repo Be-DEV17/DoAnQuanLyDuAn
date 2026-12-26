@@ -27,6 +27,7 @@ const ALL_TABS = [
   { id: 'lms', label: '🎓 Khóa Online & Mã kích hoạt', roles: ['COURSE_MANAGER', 'ADMIN', 'ACCOUNTANT'] },
   { id: 'catalog', label: '📅 Lớp trực tiếp, Lịch & Ưu đãi', roles: ['COURSE_MANAGER', 'ADMIN'] },
   { id: 'cms', label: '🎬 Blog, Video & CMS', roles: ['CONTENT_EDITOR', 'INSTRUCTOR', 'CONSULTANT', 'COURSE_MANAGER', 'ADMIN'] },
+  { id: 'chatbot', label: '🤖 Chatbot AI & FAQ', roles: ['ADMIN', 'CONSULTANT', 'CONTENT_EDITOR'] },
   { id: 'system', label: '🛡️ Tài khoản, 7 Vai trò & Audit', roles: ['ADMIN'] }
 ];
 
@@ -66,6 +67,7 @@ async function loadTab(tabId) {
     else if (tabId === 'lms') await renderLmsTab(ws);
     else if (tabId === 'catalog') await renderCatalogTab(ws);
     else if (tabId === 'cms') await renderCmsTab(ws);
+    else if (tabId === 'chatbot') await renderChatbotTab(ws);
     else if (tabId === 'system') await renderSystemTab(ws);
   } catch (err) {
     ws.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
@@ -1121,6 +1123,320 @@ async function renderSystemTab(ws) {
       } catch (err) { showToast(err.message, 'error'); }
     });
   });
+}
+
+/* =========================================================================
+   TAB 8: AI CHATBOT ANALYTICS, SESSIONS (CUSTOMER/ADMIN) & FAQ KB
+   ========================================================================= */
+async function renderChatbotTab(ws, modeFilter = '', statusFilter = '', keyword = '') {
+  const params = new URLSearchParams();
+  if (modeFilter) params.set('assistantMode', modeFilter);
+  if (statusFilter) params.set('status', statusFilter);
+  if (keyword) params.set('keyword', keyword);
+  const qs = params.toString() ? `?${params.toString()}` : '';
+
+  const [statsRes, sessionsRes, faqsRes] = await Promise.all([
+    api.get('/api/admin/chatbot/stats', { auth: true }),
+    api.get(`/api/admin/chatbot/sessions${qs}`, { auth: true }),
+    api.get('/api/admin/chatbot/faqs', { auth: true })
+  ]);
+
+  const stats = statsRes.data || {};
+  const sessions = sessionsRes.data || [];
+  const faqs = faqsRes.data || [];
+  const canDeleteFaq = hasRole('ADMIN', 'CONTENT_EDITOR');
+
+  ws.innerHTML = `
+    <div class="flex-between flex-wrap gap-md mb-md">
+      <div>
+        <h2 class="mb-0">Quản trị Chatbot AI & Kho tri thức FAQ</h2>
+        <p class="text-sm text-muted mb-0">
+          Chế độ Hybrid: ${stats.geminiConfigured ? '<strong>Gemini AI đang kích hoạt</strong> + DB Fallback' : '<strong>DB Knowledge Engine</strong> (chưa cấu hình GEMINI_API_KEY)'} • Tách biệt quyền Khách hàng & Admin Copilot.
+        </p>
+      </div>
+      <button type="button" class="btn btn-outline btn-sm" id="cb-export-csv">⬇ Xuất lịch sử CSV</button>
+    </div>
+
+    <div class="grid grid-4 mb-lg">
+      <div class="stat-card">
+        <div class="stat-label">Tổng phiên hội thoại</div>
+        <div class="stat-value">${stats.totalSessions || 0}</div>
+        <div class="stat-sub">Khách: ${stats.customerSessions || 0} • Quản trị: ${stats.adminSessions || 0}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Tổng tin nhắn</div>
+        <div class="stat-value">${stats.totalMessages || 0}</div>
+        <div class="stat-sub">Gemini: ${stats.geminiReplies || 0} • DB Engine: ${stats.fallbackReplies || 0}</div>
+      </div>
+      <div class="stat-card" style="border-top:4px solid var(--color-success);">
+        <div class="stat-label">Lead thu từ Chatbot</div>
+        <div class="stat-value" style="color:var(--color-success);">${stats.leadsCaptured || 0}</div>
+        <div class="stat-sub">Tự động chuyển sang tab Lead</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Kho tri thức FAQ</div>
+        <div class="stat-value">${stats.activeFaqs || 0} / ${faqs.length}</div>
+        <div class="stat-sub">Mục đang kích hoạt</div>
+      </div>
+    </div>
+
+    <div class="card card-body mb-lg">
+      <div class="flex-between flex-wrap gap-sm mb-md">
+        <h3 class="mb-0">Lịch sử Phiên hội thoại</h3>
+        <div class="flex flex-wrap gap-sm">
+          <select id="cb-mode-filter" class="form-select" style="width:auto;">
+            <option value="">Tất cả chế độ</option>
+            <option value="CUSTOMER" ${modeFilter === 'CUSTOMER' ? 'selected' : ''}>Khách hàng (CUSTOMER)</option>
+            <option value="ADMIN" ${modeFilter === 'ADMIN' ? 'selected' : ''}>Quản trị (ADMIN)</option>
+          </select>
+          <select id="cb-status-filter" class="form-select" style="width:auto;">
+            <option value="">Tất cả trạng thái</option>
+            <option value="OPEN" ${statusFilter === 'OPEN' ? 'selected' : ''}>Đang mở</option>
+            <option value="LEAD_CAPTURED" ${statusFilter === 'LEAD_CAPTURED' ? 'selected' : ''}>Đã thu Lead</option>
+          </select>
+          <input id="cb-kw-filter" class="form-control" style="width:200px;" placeholder="Tìm tên, SĐT, nội dung..." value="${escapeHtml(keyword)}">
+          <button type="button" class="btn btn-primary btn-sm" id="cb-filter-btn">Lọc</button>
+        </div>
+      </div>
+
+      ${!sessions.length ? `<div class="empty-state">Chưa có phiên hội thoại nào phù hợp bộ lọc.</div>` : `
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>ID</th><th>Chế độ AI</th><th>Người dùng / Khách</th><th>Trạng thái</th><th>Số tin</th><th>Tin nhắn gần nhất</th><th>Cập nhật</th><th>Thao tác</th></tr>
+            </thead>
+            <tbody>
+              ${sessions.map((s) => `
+                <tr>
+                  <td>#${s.id}</td>
+                  <td>${statusBadge(s.assistantMode)}<div class="text-xs text-muted">${escapeHtml(s.actorRole || 'GUEST')}</div></td>
+                  <td><strong>${escapeHtml(s.visitorName || 'Khách vãng lai')}</strong><div class="text-xs text-muted">${escapeHtml(s.visitorContact || s.sessionToken?.slice(0, 8) || '')}</div></td>
+                  <td>${statusBadge(s.status)}${s.leadId ? `<div class="text-xs text-muted">Lead #${s.leadId}</div>` : ''}</td>
+                  <td>${s.messageCount || 0}</td>
+                  <td class="text-xs" style="max-width:260px;">${escapeHtml(s.lastMessagePreview || '—')}</td>
+                  <td class="text-xs">${formatDateTime(s.lastMessageAt)}</td>
+                  <td><button type="button" class="btn btn-outline btn-sm" data-view-session="${s.id}">Xem chat</button></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `}
+    </div>
+
+    <div class="card card-body">
+      <h3 class="mb-sm">Quản lý Kho tri thức FAQ (${faqs.length})</h3>
+      <form id="cb-faq-form" class="mb-lg" style="background:var(--color-surface-alt);padding:16px;border-radius:12px;">
+        <input type="hidden" name="id" value="">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Danh mục *</label>
+            <select class="form-select" name="category" required>
+              <option value="GENERAL">Chung (GENERAL)</option>
+              <option value="CLASSES">Lớp trực tiếp (CLASSES)</option>
+              <option value="COURSES">Khóa Online (COURSES)</option>
+              <option value="PAYMENT">Thanh toán (PAYMENT)</option>
+              <option value="POLICY">Chính sách (POLICY)</option>
+              <option value="SCHEDULE">Lịch tập (SCHEDULE)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Độ ưu tiên (số nhỏ ưu tiên cao)</label>
+            <input type="number" class="form-control" name="priority" value="10" min="1">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Câu hỏi mẫu *</label>
+          <input class="form-control" name="question" required placeholder="VD: Khóa học Online có xem lại được không?">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Từ khóa khớp (cách nhau dấu phẩy)</label>
+          <input class="form-control" name="keywords" placeholder="VD: xem lai, thoi han, tron doi, video">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Câu trả lời chuẩn *</label>
+          <textarea class="form-textarea" name="answer" required placeholder="Nhập nội dung trả lời chính xác cho Chatbot..."></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Nhãn nút hành động (tùy chọn)</label>
+            <input class="form-control" name="actionLabel" placeholder="VD: Xem Khóa Online">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Đường dẫn (tùy chọn)</label>
+            <input class="form-control" name="actionUrl" placeholder="VD: courses.html">
+          </div>
+        </div>
+        <div class="flex-between flex-wrap gap-sm">
+          <label class="flex gap-sm" style="align-items:center;font-size:0.86rem;">
+            <input type="checkbox" name="active" checked> Kích hoạt FAQ này
+          </label>
+          <div class="flex gap-sm">
+            <button type="button" class="btn btn-outline btn-sm hidden" id="cb-faq-cancel-edit">Hủy sửa</button>
+            <button type="submit" class="btn btn-primary btn-sm" id="cb-faq-submit-btn">+ Thêm FAQ</button>
+          </div>
+        </div>
+      </form>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Ưu tiên</th><th>Danh mục</th><th>Câu hỏi & Từ khóa</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+          <tbody>
+            ${faqs.map((f) => `
+              <tr>
+                <td>${f.priority}</td>
+                <td><span class="badge badge-neutral">${escapeHtml(f.category)}</span></td>
+                <td>
+                  <strong>${escapeHtml(f.question)}</strong>
+                  <div class="text-xs text-muted">Từ khóa: ${escapeHtml(f.keywords || '—')}</div>
+                  <div class="text-xs" style="margin-top:4px;white-space:pre-line;">${escapeHtml(f.answer)}</div>
+                </td>
+                <td>${statusBadge(f.active ? 'ACTIVE' : 'HIDDEN')}</td>
+                <td>
+                  <div class="flex gap-sm">
+                    <button type="button" class="btn btn-outline btn-sm" data-edit-faq="${f.id}">Sửa</button>
+                    ${canDeleteFaq ? `<button type="button" class="btn btn-danger btn-sm" data-del-faq="${f.id}">Xóa</button>` : ''}
+                  </div>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  ws.querySelector('#cb-filter-btn').addEventListener('click', () => {
+    renderChatbotTab(
+      ws,
+      ws.querySelector('#cb-mode-filter').value,
+      ws.querySelector('#cb-status-filter').value,
+      ws.querySelector('#cb-kw-filter').value.trim()
+    );
+  });
+
+  ws.querySelector('#cb-export-csv').addEventListener('click', () => {
+    exportToCsv(
+      'zenflow-chatbot-sessions.csv',
+      ['ID', 'Mode', 'Role', 'Visitor', 'Contact', 'Status', 'LeadID', 'Messages', 'LastMessage', 'LastMessageAt'],
+      sessions.map((s) => [s.id, s.assistantMode, s.actorRole, s.visitorName || 'Guest', s.visitorContact || '', s.status, s.leadId || '', s.messageCount, s.lastMessagePreview || '', s.lastMessageAt])
+    );
+    showToast('Đã xuất lịch sử Chatbot CSV!', 'success');
+  });
+
+  ws.querySelectorAll('[data-view-session]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        const res = await api.get(`/api/admin/chatbot/sessions/${btn.dataset.viewSession}`, { auth: true });
+        openSessionTranscriptModal(res.data);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  });
+
+  const faqForm = ws.querySelector('#cb-faq-form');
+  const cancelBtn = ws.querySelector('#cb-faq-cancel-edit');
+  const submitBtn = ws.querySelector('#cb-faq-submit-btn');
+
+  ws.querySelectorAll('[data-edit-faq]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = faqs.find((x) => String(x.id) === btn.dataset.editFaq);
+      if (!target) return;
+      faqForm.querySelector('[name="id"]').value = target.id;
+      faqForm.querySelector('[name="category"]').value = target.category;
+      faqForm.querySelector('[name="priority"]').value = target.priority ?? 10;
+      faqForm.querySelector('[name="question"]').value = target.question;
+      faqForm.querySelector('[name="keywords"]').value = target.keywords || '';
+      faqForm.querySelector('[name="answer"]').value = target.answer;
+      faqForm.querySelector('[name="actionLabel"]').value = target.actionLabel || '';
+      faqForm.querySelector('[name="actionUrl"]').value = target.actionUrl || '';
+      faqForm.querySelector('[name="active"]').checked = Boolean(target.active);
+      submitBtn.textContent = 'Lưu cập nhật FAQ';
+      cancelBtn.classList.remove('hidden');
+      faqForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  });
+
+  cancelBtn.addEventListener('click', () => {
+    faqForm.reset();
+    faqForm.querySelector('[name="id"]').value = '';
+    submitBtn.textContent = '+ Thêm FAQ';
+    cancelBtn.classList.add('hidden');
+  });
+
+  faqForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(faqForm);
+    const id = fd.get('id');
+    const payload = {
+      category: fd.get('category'),
+      priority: Number(fd.get('priority') || 10),
+      question: fd.get('question')?.trim(),
+      keywords: fd.get('keywords')?.trim() || '',
+      answer: fd.get('answer')?.trim(),
+      actionLabel: fd.get('actionLabel')?.trim() || null,
+      actionUrl: fd.get('actionUrl')?.trim() || null,
+      active: faqForm.querySelector('[name="active"]').checked
+    };
+    try {
+      if (id) {
+        await api.put(`/api/admin/chatbot/faqs/${id}`, payload, { auth: true });
+        showToast('Đã cập nhật FAQ thành công!', 'success');
+      } else {
+        await api.post('/api/admin/chatbot/faqs', payload, { auth: true });
+        showToast('Đã thêm FAQ mới thành công!', 'success');
+      }
+      renderChatbotTab(ws, modeFilter, statusFilter, keyword);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  ws.querySelectorAll('[data-del-faq]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!confirm('Bạn chắc chắn muốn xóa mục FAQ này?')) return;
+      try {
+        await api.delete(`/api/admin/chatbot/faqs/${btn.dataset.delFaq}`, { auth: true });
+        showToast('Đã xóa FAQ!', 'success');
+        renderChatbotTab(ws, modeFilter, statusFilter, keyword);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  });
+}
+
+function openSessionTranscriptModal(detail) {
+  document.getElementById('cb-session-modal')?.remove();
+  const backdrop = document.createElement('div');
+  backdrop.id = 'cb-session-modal';
+  backdrop.className = 'modal-backdrop';
+  backdrop.innerHTML = `
+    <div class="modal-box" style="max-width:680px;">
+      <div class="modal-header">
+        <div>
+          <h3 class="mb-0">Chi tiết Hội thoại #${detail.id} ${statusBadge(detail.assistantMode)}</h3>
+          <p class="text-xs text-muted mb-0">${escapeHtml(detail.visitorName || 'Khách vãng lai')} (${escapeHtml(detail.actorRole || 'GUEST')}) • ${detail.messageCount || 0} tin nhắn</p>
+        </div>
+        <button type="button" class="modal-close" id="cb-modal-close">×</button>
+      </div>
+      <div style="max-height:60vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:8px 0;">
+        ${(detail.messages || []).map((m) => `
+          <div style="padding:10px 12px;border-radius:10px;background:${m.sender === 'USER' ? 'var(--color-primary-soft)' : 'var(--color-surface-alt)'};">
+            <div class="flex-between text-xs text-muted mb-xs">
+              <strong>${m.sender === 'USER' ? '👤 Người dùng' : '🤖 Chatbot'}</strong>
+              <span>${m.intent ? escapeHtml(m.intent) + ' • ' : ''}${m.responseSource ? escapeHtml(m.responseSource) + ' • ' : ''}${formatDateTime(m.createdAt)}</span>
+            </div>
+            <div style="white-space:pre-line;font-size:0.88rem;">${escapeHtml(m.content)}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) backdrop.remove(); });
+  backdrop.querySelector('#cb-modal-close').addEventListener('click', () => backdrop.remove());
+  document.body.appendChild(backdrop);
 }
 
 async function init() {

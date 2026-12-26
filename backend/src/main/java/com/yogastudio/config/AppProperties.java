@@ -11,6 +11,7 @@ public class AppProperties {
     private Security security = new Security();
     private Mail mail = new Mail();
     private Seed seed = new Seed();
+    private Chatbot chatbot = new Chatbot();
 
     public static class Cors {
         private String allowedOrigins = "*";
@@ -78,6 +79,30 @@ public class AppProperties {
         public void setEnabled(boolean enabled) { this.enabled = enabled; }
     }
 
+    public static class Chatbot {
+        private boolean enabled = true;
+        private String geminiApiKey = "";
+        private String geminiModel = "gemini-helium";
+        private String geminiApiUrl = "https://generativelanguage.googleapis.com/v1/interactions";
+        private int timeoutSeconds = 12;
+        private int rateLimitPerMinute = 20;
+        private int maxHistoryTurns = 6;
+        public boolean isEnabled() { return enabled; }
+        public void setEnabled(boolean enabled) { this.enabled = enabled; }
+        public String getGeminiApiKey() { return geminiApiKey; }
+        public void setGeminiApiKey(String geminiApiKey) { this.geminiApiKey = geminiApiKey; }
+        public String getGeminiModel() { return geminiModel; }
+        public void setGeminiModel(String geminiModel) { this.geminiModel = geminiModel; }
+        public String getGeminiApiUrl() { return geminiApiUrl; }
+        public void setGeminiApiUrl(String geminiApiUrl) { this.geminiApiUrl = geminiApiUrl; }
+        public int getTimeoutSeconds() { return timeoutSeconds; }
+        public void setTimeoutSeconds(int timeoutSeconds) { this.timeoutSeconds = timeoutSeconds; }
+        public int getRateLimitPerMinute() { return rateLimitPerMinute; }
+        public void setRateLimitPerMinute(int rateLimitPerMinute) { this.rateLimitPerMinute = rateLimitPerMinute; }
+        public int getMaxHistoryTurns() { return maxHistoryTurns; }
+        public void setMaxHistoryTurns(int maxHistoryTurns) { this.maxHistoryTurns = maxHistoryTurns; }
+    }
+
     public Cors getCors() { return cors; }
     public void setCors(Cors cors) { this.cors = cors; }
     public Jwt getJwt() { return jwt; }
@@ -92,4 +117,6 @@ public class AppProperties {
     public void setMail(Mail mail) { this.mail = mail; }
     public Seed getSeed() { return seed; }
     public void setSeed(Seed seed) { this.seed = seed; }
+    public Chatbot getChatbot() { return chatbot; }
+    public void setChatbot(Chatbot chatbot) { this.chatbot = chatbot; }
 }
