@@ -61,13 +61,15 @@ public class AdminChatbotController {
 
     @GetMapping("/sessions")
     @PreAuthorize("hasAnyRole('ADMIN','CONSULTANT','CONTENT_EDITOR')")
-    @Operation(summary = "Danh sách lịch sử phiên hội thoại Chatbot (lọc theo chế độ CUSTOMER/ADMIN, trạng thái, từ khóa)")
+    @Operation(summary = "Danh sách lịch sử phiên hội thoại Chatbot (lọc theo chế độ, kênh, chuyển tiếp nhân viên, trạng thái)")
     public ApiResponse<List<ChatbotDtos.SessionSummaryDto>> sessions(
             @AuthenticationPrincipal AuthPrincipal actor,
             @RequestParam(required = false) String assistantMode,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String channel,
+            @RequestParam(required = false) Boolean handoffOnly,
             @RequestParam(required = false) String keyword) {
-        return ApiResponse.ok(chatbotService.searchSessions(actor, assistantMode, status, keyword));
+        return ApiResponse.ok(chatbotService.searchSessions(actor, assistantMode, status, channel, handoffOnly, keyword));
     }
 
     @GetMapping("/sessions/{id}")

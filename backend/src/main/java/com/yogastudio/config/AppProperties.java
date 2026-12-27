@@ -12,6 +12,8 @@ public class AppProperties {
     private Mail mail = new Mail();
     private Seed seed = new Seed();
     private Chatbot chatbot = new Chatbot();
+    private Omnichannel omnichannel = new Omnichannel();
+    private Reminder reminder = new Reminder();
 
     public static class Cors {
         private String allowedOrigins = "*";
@@ -82,8 +84,8 @@ public class AppProperties {
     public static class Chatbot {
         private boolean enabled = true;
         private String geminiApiKey = "";
-        private String geminiModel = "gemini-helium";
-        private String geminiApiUrl = "https://generativelanguage.googleapis.com/v1/interactions";
+        private String geminiModel = "gemini-3.5-flash-lite";
+        private String geminiApiUrl = "https://generativelanguage.googleapis.com/v1beta/interactions";
         private int timeoutSeconds = 12;
         private int rateLimitPerMinute = 20;
         private int maxHistoryTurns = 6;
@@ -103,6 +105,64 @@ public class AppProperties {
         public void setMaxHistoryTurns(int maxHistoryTurns) { this.maxHistoryTurns = maxHistoryTurns; }
     }
 
+    public static class Omnichannel {
+        private Messenger messenger = new Messenger();
+        private Zalo zalo = new Zalo();
+
+        public static class Messenger {
+            private String verifyToken = "zenflow-messenger-verify-2026";
+            private String appSecret = "zenflow-messenger-app-secret-2026";
+            private String pageAccessToken = "";
+            private String graphApiUrl = "https://graph.facebook.com/v21.0/me/messages";
+            public String getVerifyToken() { return verifyToken; }
+            public void setVerifyToken(String verifyToken) { this.verifyToken = verifyToken; }
+            public String getAppSecret() { return appSecret; }
+            public void setAppSecret(String appSecret) { this.appSecret = appSecret; }
+            public String getPageAccessToken() { return pageAccessToken; }
+            public void setPageAccessToken(String pageAccessToken) { this.pageAccessToken = pageAccessToken; }
+            public String getGraphApiUrl() { return graphApiUrl; }
+            public void setGraphApiUrl(String graphApiUrl) { this.graphApiUrl = graphApiUrl; }
+        }
+
+        public static class Zalo {
+            private String appId = "zenflow-zalo-oa";
+            private String oaSecretKey = "zenflow-zalo-oa-secret-2026";
+            private String accessToken = "";
+            private String refreshToken = "";
+            private String apiUrl = "https://openapi.zalo.me/v3.0/oa/message/cs";
+            private String oauthUrl = "https://oauth.zaloapp.com/v4/oa/access_token";
+            public String getAppId() { return appId; }
+            public void setAppId(String appId) { this.appId = appId; }
+            public String getOaSecretKey() { return oaSecretKey; }
+            public void setOaSecretKey(String oaSecretKey) { this.oaSecretKey = oaSecretKey; }
+            public String getAccessToken() { return accessToken; }
+            public void setAccessToken(String accessToken) { this.accessToken = accessToken; }
+            public String getRefreshToken() { return refreshToken; }
+            public void setRefreshToken(String refreshToken) { this.refreshToken = refreshToken; }
+            public String getApiUrl() { return apiUrl; }
+            public void setApiUrl(String apiUrl) { this.apiUrl = apiUrl; }
+            public String getOauthUrl() { return oauthUrl; }
+            public void setOauthUrl(String oauthUrl) { this.oauthUrl = oauthUrl; }
+        }
+
+        public Messenger getMessenger() { return messenger; }
+        public void setMessenger(Messenger messenger) { this.messenger = messenger; }
+        public Zalo getZalo() { return zalo; }
+        public void setZalo(Zalo zalo) { this.zalo = zalo; }
+    }
+
+    public static class Reminder {
+        private boolean enabled = true;
+        private int hoursBefore = 24;
+        private long pollMs = 300000L;
+        public boolean isEnabled() { return enabled; }
+        public void setEnabled(boolean enabled) { this.enabled = enabled; }
+        public int getHoursBefore() { return hoursBefore; }
+        public void setHoursBefore(int hoursBefore) { this.hoursBefore = hoursBefore; }
+        public long getPollMs() { return pollMs; }
+        public void setPollMs(long pollMs) { this.pollMs = pollMs; }
+    }
+
     public Cors getCors() { return cors; }
     public void setCors(Cors cors) { this.cors = cors; }
     public Jwt getJwt() { return jwt; }
@@ -119,4 +179,8 @@ public class AppProperties {
     public void setSeed(Seed seed) { this.seed = seed; }
     public Chatbot getChatbot() { return chatbot; }
     public void setChatbot(Chatbot chatbot) { this.chatbot = chatbot; }
+    public Omnichannel getOmnichannel() { return omnichannel; }
+    public void setOmnichannel(Omnichannel omnichannel) { this.omnichannel = omnichannel; }
+    public Reminder getReminder() { return reminder; }
+    public void setReminder(Reminder reminder) { this.reminder = reminder; }
 }

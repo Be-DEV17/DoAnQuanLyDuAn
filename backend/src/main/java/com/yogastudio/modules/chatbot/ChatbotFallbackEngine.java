@@ -290,6 +290,53 @@ public class ChatbotFallbackEngine {
             );
         }
 
+        // 10b. Official Facebook / Fanpage link (dynamically loaded from Admin social link settings)
+        if (containsAny(norm, "facebook", "fanpage", "trang fb", "link fb", "page fb", "kenh facebook")
+                || norm.equals("fb") || norm.startsWith("fb ") || norm.endsWith(" fb") || norm.contains(" fb ")) {
+            String fbUrl = (snap.facebookUrl() != null && !snap.facebookUrl().isBlank())
+                    ? snap.facebookUrl()
+                    : "https://www.facebook.com/thanh.phuc.930603";
+            return new EngineResult(
+                    "SOCIAL_FACEBOOK",
+                    "📘 Bạn có thể kết nối trực tiếp với **Facebook chính thức của ZenflowYOGA** tại đây:\n" +
+                            "👉 " + fbUrl + "\n\n" +
+                            "Nhấn vào liên kết hoặc thẻ bên dưới để mở trang Facebook và nhắn tin ngay với đội ngũ hỗ trợ nhé!",
+                    List.of(new ChatbotDtos.RecommendedItem(
+                            "SOCIAL", null,
+                            "Mở Facebook chính thức ↗",
+                            fbUrl,
+                            "Facebook",
+                            fbUrl
+                    )),
+                    List.of("Liên hệ qua Zalo", "Lịch học tuần này", "Gặp tư vấn viên"),
+                    false,
+                    false
+            );
+        }
+
+        // 10c. Official Zalo / Zalo OA link (dynamically loaded from Admin social link settings)
+        if (containsAny(norm, "zalo", "zalo oa", "link zalo", "nhan zalo", "ket ban zalo")) {
+            String zUrl = snap.zaloUrl() != null ? snap.zaloUrl().trim() : "";
+            if (!zUrl.isBlank()) {
+                return new EngineResult(
+                        "SOCIAL_ZALO",
+                        "💬 Bạn có thể kết nối trực tiếp với **Zalo chính thức của ZenflowYOGA** tại đây:\n" +
+                                "👉 " + zUrl + "\n\n" +
+                                "Nhấn vào liên kết hoặc thẻ bên dưới để mở Zalo và trao đổi ngay với tư vấn viên nhé!",
+                        List.of(new ChatbotDtos.RecommendedItem(
+                                "SOCIAL", null,
+                                "Mở Zalo liên hệ ↗",
+                                zUrl,
+                                "Zalo",
+                                zUrl
+                        )),
+                        List.of("Liên hệ qua Facebook", "Lịch học tuần này", "Gặp tư vấn viên"),
+                        false,
+                        false
+                );
+            }
+        }
+
         // 11. Contact / Address / Hours
         if (containsAny(norm, "dia chi", "o dau", "hotline", "so dien thoai", "gio mo cua", "lien he")) {
             String info = snap.contactInfo().map(c -> c.getContent())

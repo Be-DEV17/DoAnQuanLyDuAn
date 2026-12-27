@@ -25,6 +25,8 @@ export function saveSession(token, user) {
 export function clearSession() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
+  localStorage.removeItem('zenflow_chat_session_customer');
+  localStorage.removeItem('zenflow_chat_session_admin');
 }
 
 export function isLoggedIn() {

@@ -3,15 +3,19 @@ import { ROLE_LABELS } from './config.js';
 import { getUser, isBackofficeUser } from './auth-state.js';
 import { escapeHtml, showToast } from './ui.js';
 
-const STORAGE_KEY_CUSTOMER = 'zenflow_chat_session_customer';
-const STORAGE_KEY_ADMIN = 'zenflow_chat_session_admin';
+const STORAGE_KEY_CUSTOMER_PREFIX = 'zenflow_chat_session_customer_';
+const STORAGE_KEY_ADMIN_PREFIX = 'zenflow_chat_session_admin_';
 
 const BOT_ICON_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h.01"/><path d="M12 10h.01"/><path d="M16 10h.01"/></svg>`;
 const SHIELD_ICON_SVG = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>`;
 const SEND_ICON_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`;
+const FB_ICON_SVG = `<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12.07C22 6.48 17.52 2 11.93 2S2 6.48 2 12.07c0 5.02 3.66 9.18 8.44 9.93v-7.03H7.9v-2.9h2.54V9.85c0-2.51 1.49-3.9 3.78-3.9 1.1 0 2.24.2 2.24.2v2.47h-1.26c-1.24 0-1.63.77-1.63 1.56v1.89h2.78l-.44 2.9h-2.34V22c4.78-.75 8.43-4.91 8.43-9.93z"/></svg>`;
+const ZALO_BADGE_SVG = `<span class="zalo-mark" aria-hidden="true">Zalo</span>`;
 
 function formatChatRichText(raw) {
   let html = escapeHtml(raw || '');
+  html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:var(--color-primary-dark);text-decoration:underline;font-weight:600;">$1</a>');
+  html = html.replace(/(^|[^"'>=])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer" style="color:var(--color-primary-dark);text-decoration:underline;word-break:break-all;">$2</a>');
   html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
   html = html.replace(/\n/g, '<br>');
@@ -19,9 +23,9 @@ function formatChatRichText(raw) {
 }
 
 function sourceBadgeLabel(source) {
-  if (source === 'GEMINI_AI') return '✨ Gemini AI';
+  if (source === 'GEMINI_AI') return '✨ Trợ lý AI';
   if (source === 'SYSTEM') return '✓ Hệ thống';
-  return '⚡ Tra cứu DB';
+  return '✓ Dữ liệu trung tâm';
 }
 
 export function mountChatbotWidget(activePage = '') {
@@ -30,7 +34,11 @@ export function mountChatbotWidget(activePage = '') {
 
   const user = getUser();
   const isAdminMode = activePage === 'admin' && isBackofficeUser();
-  const storageKey = isAdminMode ? STORAGE_KEY_ADMIN : STORAGE_KEY_CUSTOMER;
+  const userScope = user?.id ? `u${user.id}` : 'guest';
+  const storageKey = (isAdminMode ? STORAGE_KEY_ADMIN_PREFIX : STORAGE_KEY_CUSTOMER_PREFIX) + userScope;
+  // Clean up legacy unscoped keys from older builds to prevent cross-account session collisions
+  localStorage.removeItem('zenflow_chat_session_customer');
+  localStorage.removeItem('zenflow_chat_session_admin');
   const apiPrefix = isAdminMode ? '/api/admin/chatbot/assistant' : '/api/chatbot';
   const roleLabel = user ? (ROLE_LABELS[user.role] || user.role) : 'Khách hàng';
 
@@ -40,28 +48,57 @@ export function mountChatbotWidget(activePage = '') {
   let isSending = false;
   let leadCaptured = false;
 
+  // Floating Dock (Facebook + Zalo quick contact buttons next to AI Chatbot FAB)
+  const dock = document.createElement('div');
+  dock.id = 'zenflow-chatbot-dock';
+  dock.className = 'chatbot-dock';
+
+  const fbBtn = document.createElement('a');
+  fbBtn.id = 'zenflow-social-fb';
+  fbBtn.className = 'social-quick-btn social-fb hidden';
+  fbBtn.target = '_blank';
+  fbBtn.rel = 'noopener noreferrer';
+  fbBtn.title = 'Liên hệ qua Facebook';
+  fbBtn.setAttribute('aria-label', 'Liên hệ qua Facebook');
+  fbBtn.innerHTML = FB_ICON_SVG;
+
+  const zaloBtn = document.createElement('a');
+  zaloBtn.id = 'zenflow-social-zalo';
+  zaloBtn.className = 'social-quick-btn social-zalo hidden';
+  zaloBtn.target = '_blank';
+  zaloBtn.rel = 'noopener noreferrer';
+  zaloBtn.title = 'Liên hệ qua Zalo';
+  zaloBtn.setAttribute('aria-label', 'Liên hệ qua Zalo');
+  zaloBtn.innerHTML = ZALO_BADGE_SVG;
+
   // Floating Action Button
   const fab = document.createElement('button');
   fab.id = 'zenflow-chatbot-fab';
   fab.type = 'button';
   fab.className = `chatbot-fab ${isAdminMode ? 'admin-mode' : ''}`;
-  fab.setAttribute('aria-label', isAdminMode ? 'Mở Admin AI Copilot' : 'Mở Trợ lý AI ZenflowYOGA');
+  fab.setAttribute('aria-label', isAdminMode ? 'Mở Trợ lý vận hành' : 'Mở Trợ lý AI ZenflowYOGA');
   fab.innerHTML = `
     <span class="chatbot-fab-icon">${isAdminMode ? SHIELD_ICON_SVG : BOT_ICON_SVG}</span>
-    <span class="chatbot-fab-text">${isAdminMode ? 'Admin AI Copilot' : 'Trợ lý AI Yoga'}</span>
+    <span class="chatbot-fab-text">${isAdminMode ? 'Trợ lý vận hành' : 'Trợ lý AI Yoga'}</span>
   `;
+
+  if (!isAdminMode) {
+    dock.appendChild(fbBtn);
+    dock.appendChild(zaloBtn);
+  }
+  dock.appendChild(fab);
 
   // Floating Panel
   const panel = document.createElement('section');
   panel.id = 'zenflow-chatbot-panel';
   panel.className = `chatbot-panel hidden ${isAdminMode ? 'admin-mode' : ''}`;
-  panel.setAttribute('aria-label', isAdminMode ? 'Admin AI Copilot' : 'Trợ lý AI ZenflowYOGA');
+  panel.setAttribute('aria-label', isAdminMode ? 'Trợ lý vận hành' : 'Trợ lý AI ZenflowYOGA');
   panel.innerHTML = `
     <div class="chatbot-header">
       <div class="chatbot-header-left">
         <div class="chatbot-avatar">${isAdminMode ? SHIELD_ICON_SVG : BOT_ICON_SVG}</div>
         <div>
-          <div class="chatbot-title">${isAdminMode ? 'Admin AI Copilot' : 'Trợ lý ZenflowYOGA'}</div>
+          <div class="chatbot-title">${isAdminMode ? 'Trợ lý vận hành' : 'Trợ lý ZenflowYOGA'}</div>
           <div class="chatbot-subtitle">
             <span class="chatbot-status-dot"></span>
             <span id="chatbot-mode-label">${isAdminMode ? `Quản trị • ${escapeHtml(roleLabel)}` : `Khách hàng • ${escapeHtml(roleLabel)}`}</span>
@@ -73,6 +110,14 @@ export function mountChatbotWidget(activePage = '') {
         <button type="button" class="chatbot-icon-action" id="chatbot-close-btn" title="Thu gọn">×</button>
       </div>
     </div>
+
+    ${!isAdminMode ? `
+      <div class="chatbot-social-bar hidden" id="chatbot-social-bar">
+        <span>Liên hệ nhanh:</span>
+        <a id="chatbot-panel-fb" class="chatbot-social-pill fb hidden" target="_blank" rel="noopener noreferrer">Facebook ↗</a>
+        <a id="chatbot-panel-zalo" class="chatbot-social-pill zalo hidden" target="_blank" rel="noopener noreferrer">Zalo ↗</a>
+      </div>
+    ` : ''}
 
     <div class="chatbot-messages" id="chatbot-messages"></div>
 
@@ -94,8 +139,46 @@ export function mountChatbotWidget(activePage = '') {
     </form>
   `;
 
-  document.body.appendChild(fab);
+  document.body.appendChild(dock);
   document.body.appendChild(panel);
+
+  function applySocialLinks(links = {}) {
+    if (isAdminMode) return;
+    const fbUrl = (links.facebookUrl || '').trim();
+    const zaloUrl = (links.zaloUrl || '').trim();
+    const panelBar = panel.querySelector('#chatbot-social-bar');
+    const panelFb = panel.querySelector('#chatbot-panel-fb');
+    const panelZalo = panel.querySelector('#chatbot-panel-zalo');
+
+    if (fbUrl) {
+      fbBtn.href = fbUrl;
+      fbBtn.classList.remove('hidden');
+      if (panelFb) { panelFb.href = fbUrl; panelFb.classList.remove('hidden'); }
+    } else {
+      fbBtn.classList.add('hidden');
+      panelFb?.classList.add('hidden');
+    }
+
+    if (zaloUrl) {
+      zaloBtn.href = zaloUrl;
+      zaloBtn.classList.remove('hidden');
+      if (panelZalo) { panelZalo.href = zaloUrl; panelZalo.classList.remove('hidden'); }
+    } else {
+      zaloBtn.classList.add('hidden');
+      panelZalo?.classList.add('hidden');
+    }
+
+    if (panelBar) {
+      panelBar.classList.toggle('hidden', !fbUrl && !zaloUrl);
+    }
+  }
+
+  if (!isAdminMode) {
+    api.get('/api/site/social-links', { noAuth: true, skipUnauthorizedRedirect: true })
+      .then((res) => applySocialLinks(res?.data || {}))
+      .catch(() => {});
+    window.addEventListener('zenflow:social-links-updated', (e) => applySocialLinks(e.detail || {}));
+  }
 
   const messagesEl = panel.querySelector('#chatbot-messages');
   const chipsEl = panel.querySelector('#chatbot-chips');
@@ -115,13 +198,17 @@ export function mountChatbotWidget(activePage = '') {
     const recs = Array.isArray(opts.recommendedItems) ? opts.recommendedItems : [];
     const recsHtml = recs.length ? `
       <div class="chatbot-rec-list">
-        ${recs.map((item) => `
-          <a class="chatbot-rec-card" href="${escapeHtml(item.url || '#')}">
+        ${recs.map((item) => {
+          const href = item.url || '#';
+          const isExternal = /^https?:\/\//i.test(href);
+          return `
+          <a class="chatbot-rec-card" href="${escapeHtml(href)}" ${isExternal ? 'target="_blank" rel="noopener noreferrer"' : ''}>
             <div class="chatbot-rec-title">${escapeHtml(item.title || '')}</div>
             ${item.subtitle ? `<div class="chatbot-rec-sub">${escapeHtml(item.subtitle)}</div>` : ''}
             ${item.priceDisplay ? `<div class="chatbot-rec-price">${escapeHtml(item.priceDisplay)}</div>` : ''}
           </a>
-        `).join('')}
+        `;
+        }).join('')}
       </div>
     ` : '';
 
@@ -295,15 +382,17 @@ export function mountChatbotWidget(activePage = '') {
     initialized = true;
   }
 
-  async function sendMessage(text) {
+  async function sendMessage(text, allowSessionRetry = true) {
     const trimmed = (text || '').trim();
     if (!trimmed || isSending) return;
     isSending = true;
     inputEl.value = '';
     sendBtn.disabled = true;
 
-    appendMessage('USER', trimmed);
-    showTyping();
+    if (allowSessionRetry) {
+      appendMessage('USER', trimmed);
+      showTyping();
+    }
 
     const reqOpts = isAdminMode
       ? { auth: true, skipUnauthorizedRedirect: true }
@@ -333,6 +422,13 @@ export function mountChatbotWidget(activePage = '') {
         renderLeadCaptureForm();
       }
     } catch (err) {
+      if (err.status === 403 && sessionToken && allowSessionRetry) {
+        // Stale or cross-account session token: reset cleanly and retry once with a fresh session
+        sessionToken = '';
+        localStorage.removeItem(storageKey);
+        isSending = false;
+        return sendMessage(trimmed, false);
+      }
       removeTyping();
       if (err.status === 403 && sessionToken) {
         sessionToken = '';
