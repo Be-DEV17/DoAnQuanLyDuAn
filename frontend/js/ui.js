@@ -153,10 +153,23 @@ const HUMAN_LABELS = {
   WEBSITE_MODAL: 'Biểu mẫu nhanh Website',
   HOME_BANNER: 'Banner Trang chủ',
   CONTACT_PAGE: 'Trang Liên hệ',
-  CHATBOT: 'Chatbot AI',
-  ADMIN_COPILOT: 'Admin AI Copilot',
+  CHATBOT: 'Trợ lý AI',
+  ADMIN_COPILOT: 'Trợ lý vận hành',
   CUSTOMER: 'Khách hàng',
-  ADMIN: 'Quản trị'
+  ADMIN: 'Quản trị',
+  WEB: 'Website',
+  WEB_WIDGET: 'Website',
+  MESSENGER: 'Facebook Messenger',
+  ZALO_OA: 'Zalo OA',
+  COUNTER: 'Tại quầy lễ tân',
+  IMPORT: 'Nhập Excel/CSV',
+  ADMIN_GRANT: 'Cấp quyền nội bộ',
+  CLASS_REGISTERED: 'Xác nhận đăng ký lớp',
+  CLASS_CONFIRMED: 'Hoàn tất đăng ký lớp',
+  CLASS_SWITCHED: 'Thông báo đổi lịch lớp',
+  CLASS_CANCELLED: 'Thông báo hủy lịch lớp',
+  CLASS_REMINDER: 'Nhắc lịch tập tự động',
+  COURSE_ACTIVATION: 'Kích hoạt khóa học'
 };
 
 export function formatLabel(code, fallback = '—') {
@@ -185,11 +198,26 @@ export function statusBadge(status) {
     APPROVED: ['Đã duyệt', 'badge-success'],
     CONVERTED: ['Đã chuyển đổi', 'badge-success'],
     LEAD_CAPTURED: ['Đã thu Lead', 'badge-success'],
-    SENT: ['Đã gửi', 'badge-success'],
-    GEMINI_AI: ['Gemini AI', 'badge-primary'],
-    DB_KNOWLEDGE_ENGINE: ['Tra cứu DB', 'badge-info'],
+    REGISTERED: ['Đã giữ chỗ', 'badge-success'],
+    SENT: ['Đã gửi email', 'badge-success'],
+    LOGGED: ['Đã ghi nhận', 'badge-info'],
+    GEMINI_AI: ['Trợ lý AI', 'badge-primary'],
+    DB_KNOWLEDGE_ENGINE: ['Dữ liệu trung tâm', 'badge-info'],
+    STAFF: ['Nhân viên hỗ trợ', 'badge-primary'],
     CUSTOMER: ['Khách hàng', 'badge-info'],
     ADMIN: ['Quản trị', 'badge-primary'],
+    WEB_WIDGET: ['Website', 'badge-neutral'],
+    WEB: ['Website', 'badge-neutral'],
+    MESSENGER: ['Messenger', 'badge-info'],
+    ZALO_OA: ['Zalo OA', 'badge-primary'],
+    COUNTER: ['Tại quầy', 'badge-neutral'],
+    IMPORT: ['Nhập tệp', 'badge-neutral'],
+    HANDOFF_REQUESTED: ['Cần nhân viên hỗ trợ', 'badge-danger'],
+    STAFF_HANDLING: ['Nhân viên đang xử lý', 'badge-primary'],
+    NEARLY_FULL: ['Gần đầy (≥ 80%)', 'badge-warning'],
+    EXPIRING_SOON: ['Sắp hết hạn', 'badge-warning'],
+    LOW_SESSIONS: ['Sắp hết buổi', 'badge-warning'],
+    NORMAL: ['Ổn định', 'badge-success'],
     DRAFT: ['Bản nháp', 'badge-neutral'],
     NEW: ['Mới tiếp nhận', 'badge-info'],
     CONTACTED: ['Đã liên hệ', 'badge-info'],
@@ -336,7 +364,7 @@ export function mountLayout(activePage = '') {
             </a>
             <button type="button" class="btn btn-outline btn-sm btn-text-hide" id="header-logout-btn">Đăng xuất</button>
           ` : `
-            <a href="auth.html" class="btn btn-outline btn-sm">Đăng nhập / Đăng ký</a>
+            <a href="auth.html" class="btn btn-outline btn-sm header-auth-btn">Đăng nhập<span class="btn-text-hide"> / Đăng ký</span></a>
           `}
 
           <button type="button" class="icon-btn mobile-menu-toggle" id="mobile-menu-toggle" aria-label="Menu">
@@ -385,7 +413,7 @@ export function mountLayout(activePage = '') {
               <span class="brand-mark">${LOTUS_SVG}</span>
               <span>Zenflow<em style="color:#9ec5b4;">YOGA</em></span>
             </a>
-            <p>Không gian Yoga chữa lành kết hợp đào tạo trực tiếp tại phòng tập và hệ thống khóa học Yoga Online chuẩn SRS v1.1.</p>
+            <p>Không gian Yoga chữa lành kết hợp đào tạo trực tiếp tại phòng tập và hệ thống khóa học Yoga Online linh hoạt.</p>
           </div>
           <div>
             <h4>Khám phá</h4>
@@ -413,8 +441,8 @@ export function mountLayout(activePage = '') {
           </div>
         </div>
         <div class="footer-bottom">
-          <span>© 2026 ZenflowYOGA – Hệ thống Quản lý & Đào tạo Yoga (Chuẩn SRS v1.1)</span>
-          <span>Kết nối API trực tiếp • PostgreSQL & Spring Boot</span>
+          <span>© 2026 ZenflowYOGA – Trung tâm Đào tạo & Thực hành Yoga</span>
+          <span>Sức khỏe thân – tâm – trí mỗi ngày</span>
         </div>
       </div>
     `;

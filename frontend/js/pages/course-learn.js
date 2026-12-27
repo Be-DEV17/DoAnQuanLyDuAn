@@ -76,10 +76,10 @@ function renderVideoStage(playback) {
       <div style="font-size:2.4rem;margin-bottom:10px;">🎬</div>
       <h3 style="color:#fff;margin-bottom:8px;">${escapeHtml(playback.title)}</h3>
       <p style="color:rgba(255,255,255,0.75);font-size:0.86rem;margin-bottom:16px;">
-        Video được bảo vệ bằng <strong>Signed URL + Playback Token</strong> có thời hạn (SRS 2.16).
+        Video bài học được bảo vệ bản quyền dành riêng cho học viên đã đăng ký.
       </p>
       <a href="${escapeHtml(url)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">
-        Mở luồng Video Signed URL ↗
+        Mở video bài học ↗
       </a>
     </div>
   `;
