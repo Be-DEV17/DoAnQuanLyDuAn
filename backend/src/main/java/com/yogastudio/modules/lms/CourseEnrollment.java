@@ -44,6 +44,17 @@ public class CourseEnrollment {
     @Column(name = "progress_percent", nullable = false)
     private Integer progressPercent = 0;
 
+    @Column(name = "total_sessions")
+    private Integer totalSessions;
+
+    @Column(name = "used_sessions", nullable = false)
+    private Integer usedSessions = 0;
+
+    public Integer getRemainingSessions() {
+        if (totalSessions == null) return null;
+        return Math.max(0, totalSessions - (usedSessions == null ? 0 : usedSessions));
+    }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public User getUser() { return user; }
@@ -66,4 +77,8 @@ public class CourseEnrollment {
     public void setRevokedReason(String revokedReason) { this.revokedReason = revokedReason; }
     public Integer getProgressPercent() { return progressPercent; }
     public void setProgressPercent(Integer progressPercent) { this.progressPercent = progressPercent; }
+    public Integer getTotalSessions() { return totalSessions; }
+    public void setTotalSessions(Integer totalSessions) { this.totalSessions = totalSessions; }
+    public Integer getUsedSessions() { return usedSessions; }
+    public void setUsedSessions(Integer usedSessions) { this.usedSessions = usedSessions; }
 }
