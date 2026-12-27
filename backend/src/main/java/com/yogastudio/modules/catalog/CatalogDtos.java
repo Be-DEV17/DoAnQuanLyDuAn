@@ -127,6 +127,61 @@ public class CatalogDtos {
             String proofNote
     ) {}
 
+    public record StaffCreateRegistrationRequest(
+            @NotNull(message = "Lịch học không được để trống") Long scheduleId,
+            Long userId,
+            String memberFullName,
+            String memberEmail,
+            String memberPhone,
+            String sourceChannel,
+            Long chatSessionId,
+            String paymentMethod,
+            Boolean markPaid,
+            String promotionCode,
+            String note
+    ) {}
+
+    public record StaffConfirmRegistrationRequest(
+            String paymentMethod,
+            String note
+    ) {}
+
+    public record SwitchScheduleRequest(
+            @NotNull(message = "Lịch học mới không được để trống") Long targetScheduleId,
+            String reason
+    ) {}
+
+    public record StaffCancelRegistrationRequest(
+            String reason
+    ) {}
+
+    public record AdminClassRegistrationDto(
+            Long id, Long scheduleId, Long classId, String classCode, String className,
+            Long instructorId, String instructorName,
+            LocalDate scheduleDate, LocalTime startTime, LocalTime endTime,
+            String location, Integer capacity, Integer enrolledCount, int availableSlots,
+            String scheduleStatus,
+            Long userId, String memberName, String memberEmail, String memberPhone,
+            String status, String sourceChannel, Long chatSessionId, Long registeredByUserId,
+            String orderCode, BigDecimal finalAmount, String paymentMethod, String paymentStatus,
+            String note, java.time.LocalDateTime reminderSentAt, java.time.LocalDateTime createdAt
+    ) {
+        public static AdminClassRegistrationDto from(ClassRegistration r) {
+            ScheduleDto s = ScheduleDto.from(r.getSchedule());
+            return new AdminClassRegistrationDto(
+                    r.getId(), s.id(), s.classId(), s.classCode(), s.className(),
+                    s.instructorId(), s.instructorName(),
+                    s.scheduleDate(), s.startTime(), s.endTime(),
+                    s.location(), s.capacity(), s.enrolledCount(), s.availableSlots(),
+                    s.status(),
+                    r.getUser().getId(), r.getUser().getFullName(), r.getUser().getEmail(), r.getUser().getPhone(),
+                    r.getStatus(), r.getSourceChannel(), r.getChatSessionId(), r.getRegisteredByUserId(),
+                    r.getOrderCode(), r.getFinalAmount(), r.getPaymentMethod(), r.getPaymentStatus(),
+                    r.getNote(), r.getReminderSentAt(), r.getCreatedAt()
+            );
+        }
+    }
+
     public record ClassRegistrationDto(
             Long registrationId, Long id, Long classId, String classCode, String className,
             String category, String level, String instructorName,
