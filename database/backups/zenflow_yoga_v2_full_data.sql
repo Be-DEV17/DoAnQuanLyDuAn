@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 6tmtsIuVPyHdKfGLyiI1g4hx0irZoimxOqSNJqevqkKdTR0tcY7BtddDWugPab1
+\restrict vA9Z4kZKzw3pk2KTCDd8wFex01OF9vBtDXGyowBMqRRcQQPXH6ldbkdilKuc9KL
 
 -- Dumped from database version 19.0
 -- Dumped by pg_dump version 19.0
@@ -72,6 +72,8 @@ DROP INDEX IF EXISTS public.idx_lesson_progress_user;
 DROP INDEX IF EXISTS public.idx_leads_type_status;
 DROP INDEX IF EXISTS public.idx_leads_email_phone;
 DROP INDEX IF EXISTS public.idx_enrollments_user_status;
+DROP INDEX IF EXISTS public.idx_class_registrations_channel_status;
+DROP INDEX IF EXISTS public.idx_chat_sessions_channel_ext;
 DROP INDEX IF EXISTS public.idx_blog_posts_status_cat;
 DROP INDEX IF EXISTS public.idx_audit_logs_entity;
 DROP INDEX IF EXISTS public.idx_audit_logs_created;
@@ -84,6 +86,8 @@ ALTER TABLE IF EXISTS ONLY public.class_registrations DROP CONSTRAINT IF EXISTS 
 ALTER TABLE IF EXISTS ONLY public.course_reviews DROP CONSTRAINT IF EXISTS ukclkpkumtu8netk6ldp6od66ws;
 ALTER TABLE IF EXISTS ONLY public.lesson_progress DROP CONSTRAINT IF EXISTS uk7lok1iwll7jsobapv1rmr563;
 ALTER TABLE IF EXISTS ONLY public.course_enrollments DROP CONSTRAINT IF EXISTS uk2ikyy9u68ld3vnvq089m4j1xg;
+ALTER TABLE IF EXISTS ONLY public.social_channel_links DROP CONSTRAINT IF EXISTS social_channel_links_pkey;
+ALTER TABLE IF EXISTS ONLY public.social_channel_links DROP CONSTRAINT IF EXISTS social_channel_links_config_key_key;
 ALTER TABLE IF EXISTS ONLY public.site_contents DROP CONSTRAINT IF EXISTS site_contents_pkey;
 ALTER TABLE IF EXISTS ONLY public.site_contents DROP CONSTRAINT IF EXISTS site_contents_page_key_key;
 ALTER TABLE IF EXISTS ONLY public.roles DROP CONSTRAINT IF EXISTS roles_pkey;
@@ -120,6 +124,8 @@ ALTER TABLE IF EXISTS ONLY public.class_registrations DROP CONSTRAINT IF EXISTS 
 ALTER TABLE IF EXISTS ONLY public.chatbot_faqs DROP CONSTRAINT IF EXISTS chatbot_faqs_pkey;
 ALTER TABLE IF EXISTS ONLY public.chat_sessions DROP CONSTRAINT IF EXISTS chat_sessions_pkey;
 ALTER TABLE IF EXISTS ONLY public.chat_messages DROP CONSTRAINT IF EXISTS chat_messages_pkey;
+ALTER TABLE IF EXISTS ONLY public.channel_tokens DROP CONSTRAINT IF EXISTS channel_tokens_pkey;
+ALTER TABLE IF EXISTS ONLY public.channel_tokens DROP CONSTRAINT IF EXISTS channel_tokens_channel_key;
 ALTER TABLE IF EXISTS ONLY public.cancellation_requests DROP CONSTRAINT IF EXISTS cancellation_requests_pkey;
 ALTER TABLE IF EXISTS ONLY public.blog_posts DROP CONSTRAINT IF EXISTS blog_posts_slug_key;
 ALTER TABLE IF EXISTS ONLY public.blog_posts DROP CONSTRAINT IF EXISTS blog_posts_pkey;
@@ -128,6 +134,7 @@ ALTER TABLE IF EXISTS ONLY public.activation_codes DROP CONSTRAINT IF EXISTS act
 ALTER TABLE IF EXISTS ONLY public.activation_codes DROP CONSTRAINT IF EXISTS activation_codes_code_key;
 ALTER TABLE IF EXISTS public.yoga_classes ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.users ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.social_channel_links ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.site_contents ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.roles ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.revoked_tokens ALTER COLUMN id DROP DEFAULT;
@@ -147,6 +154,7 @@ ALTER TABLE IF EXISTS public.course_lessons ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.course_enrollments ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.class_schedules ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.class_registrations ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.channel_tokens ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.cancellation_requests ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.blog_posts ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.audit_logs ALTER COLUMN id DROP DEFAULT;
@@ -156,6 +164,8 @@ DROP TABLE IF EXISTS public.yoga_classes;
 DROP VIEW IF EXISTS public.vw_confirmed_revenue_by_course;
 DROP SEQUENCE IF EXISTS public.users_id_seq;
 DROP TABLE IF EXISTS public.users;
+DROP SEQUENCE IF EXISTS public.social_channel_links_id_seq;
+DROP TABLE IF EXISTS public.social_channel_links;
 DROP SEQUENCE IF EXISTS public.site_contents_id_seq;
 DROP TABLE IF EXISTS public.site_contents;
 DROP SEQUENCE IF EXISTS public.roles_id_seq;
@@ -198,6 +208,8 @@ DROP TABLE IF EXISTS public.class_registrations;
 DROP TABLE IF EXISTS public.chatbot_faqs;
 DROP TABLE IF EXISTS public.chat_sessions;
 DROP TABLE IF EXISTS public.chat_messages;
+DROP SEQUENCE IF EXISTS public.channel_tokens_id_seq;
+DROP TABLE IF EXISTS public.channel_tokens;
 DROP SEQUENCE IF EXISTS public.cancellation_requests_id_seq;
 DROP TABLE IF EXISTS public.cancellation_requests;
 DROP SEQUENCE IF EXISTS public.blog_posts_id_seq;
@@ -387,6 +399,43 @@ ALTER SEQUENCE public.cancellation_requests_id_seq OWNED BY public.cancellation_
 
 
 --
+-- Name: channel_tokens; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.channel_tokens (
+    id bigint NOT NULL,
+    channel character varying(30) NOT NULL,
+    access_token text,
+    refresh_token text,
+    expires_at timestamp without time zone,
+    updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.channel_tokens OWNER TO postgres;
+
+--
+-- Name: channel_tokens_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+CREATE SEQUENCE public.channel_tokens_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.channel_tokens_id_seq OWNER TO postgres;
+
+--
+-- Name: channel_tokens_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
+--
+
+ALTER SEQUENCE public.channel_tokens_id_seq OWNED BY public.channel_tokens.id;
+
+
+--
 -- Name: chat_messages; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -437,7 +486,10 @@ CREATE TABLE public.chat_sessions (
     updated_at timestamp(6) without time zone NOT NULL,
     user_id bigint,
     visitor_contact character varying(160),
-    visitor_name character varying(120)
+    visitor_name character varying(120),
+    external_user_id character varying(120),
+    handoff_requested boolean DEFAULT false NOT NULL,
+    assigned_staff_id bigint
 );
 
 
@@ -512,7 +564,12 @@ CREATE TABLE public.class_registrations (
     proof_note text,
     paid_at timestamp without time zone,
     status character varying(25) DEFAULT 'REGISTERED'::character varying NOT NULL,
-    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    source_channel character varying(30) DEFAULT 'WEB'::character varying NOT NULL,
+    chat_session_id bigint,
+    registered_by_user_id bigint,
+    reminder_sent_at timestamp without time zone,
+    note character varying(300)
 );
 
 
@@ -599,7 +656,9 @@ CREATE TABLE public.course_enrollments (
     granted_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     expires_at timestamp without time zone,
     revoked_reason character varying(300),
-    progress_percent integer DEFAULT 0 NOT NULL
+    progress_percent integer DEFAULT 0 NOT NULL,
+    total_sessions integer,
+    used_sessions integer DEFAULT 0 NOT NULL
 );
 
 
@@ -1299,6 +1358,44 @@ ALTER SEQUENCE public.site_contents_id_seq OWNED BY public.site_contents.id;
 
 
 --
+-- Name: social_channel_links; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.social_channel_links (
+    id bigint NOT NULL,
+    config_key character varying(40) NOT NULL,
+    facebook_url character varying(500),
+    zalo_url character varying(500),
+    facebook_label character varying(120),
+    zalo_label character varying(120),
+    updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.social_channel_links OWNER TO postgres;
+
+--
+-- Name: social_channel_links_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+CREATE SEQUENCE public.social_channel_links_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.social_channel_links_id_seq OWNER TO postgres;
+
+--
+-- Name: social_channel_links_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
+--
+
+ALTER SEQUENCE public.social_channel_links_id_seq OWNED BY public.social_channel_links.id;
+
+
+--
 -- Name: users; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -1453,6 +1550,13 @@ ALTER TABLE ONLY public.cancellation_requests ALTER COLUMN id SET DEFAULT nextva
 
 
 --
+-- Name: channel_tokens id; Type: DEFAULT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.channel_tokens ALTER COLUMN id SET DEFAULT nextval('public.channel_tokens_id_seq'::regclass);
+
+
+--
 -- Name: class_registrations id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -1586,6 +1690,13 @@ ALTER TABLE ONLY public.site_contents ALTER COLUMN id SET DEFAULT nextval('publi
 
 
 --
+-- Name: social_channel_links id; Type: DEFAULT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.social_channel_links ALTER COLUMN id SET DEFAULT nextval('public.social_channel_links_id_seq'::regclass);
+
+
+--
 -- Name: users id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -1611,6 +1722,9 @@ INSERT INTO public.activation_codes VALUES (2, 'ACT-EXPIRED-2025', 1, 1, 0, '202
 -- Data for Name: audit_logs; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
+INSERT INTO public.audit_logs VALUES (1, 1, 'admin@yogadaily.vn', 'ADMIN', 'STAFF_REGISTER_CLASS', 'CLASS_REGISTRATION', '1', 'Đăng ký lớp #CLS-BASIC cho hv.0909888777@zenflow.vn từ kênh MESSENGER', '2026-12-27 09:58:39.936031');
+INSERT INTO public.audit_logs VALUES (2, 1, 'admin@yogadaily.vn', 'ADMIN', 'STAFF_SWITCH_SCHEDULE', 'CLASS_REGISTRATION', '1', 'Đổi lịch #CLS-ORD-20261227-01B66D từ #1 sang #2', '2026-12-27 09:59:20.157873');
+INSERT INTO public.audit_logs VALUES (3, 1, 'admin@yogadaily.vn', 'ADMIN', 'STAFF_CANCEL_REGISTRATION', 'CLASS_REGISTRATION', '1', 'Hủy đăng ký #CLS-ORD-20261227-01B66D | Lý do: Kiểm thử hoàn tất - hoàn lại chỗ trống', '2026-12-27 09:59:38.571249');
 
 
 --
@@ -1624,6 +1738,12 @@ INSERT INTO public.blog_posts VALUES (3, 'bai-nhap-chua-xuat-ban', 'Bài viết 
 
 --
 -- Data for Name: cancellation_requests; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+
+
+--
+-- Data for Name: channel_tokens; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
 
@@ -1649,13 +1769,162 @@ INSERT INTO public.chat_messages VALUES (6, '🧘 **Các lớp Yoga trực tiế
 - **Đào tạo HLV Yoga Chuyên nghiệp 200h** (Trình độ: ADVANCED, 180 phút) — Liên hệ tư vấn
 
 Bạn muốn xem lịch khai giảng gần nhất hay để lại SĐT để tư vấn viên xếp lớp phù hợp?', '2026-12-27 08:12:45.327858', 'CLASSES', 259, 'DB_KNOWLEDGE_ENGINE', 'BOT', 1, '[{"type":"CLASS","id":1,"title":"Yoga Cơ bản cho Người mới","subtitle":"BEGINNER • 60 phút","priceDisplay":"1.200.000đ","url":"classes.html"},{"type":"CLASS","id":2,"title":"Yoga Trị liệu Cột sống & Vai Gáy","subtitle":"ALL_LEVELS • 75 phút","priceDisplay":"1.800.000đ","url":"classes.html"},{"type":"CLASS","id":3,"title":"Đào tạo HLV Yoga Chuyên nghiệp 200h","subtitle":"ADVANCED • 180 phút","priceDisplay":"Liên hệ tư vấn","url":"classes.html"}]');
+INSERT INTO public.chat_messages VALUES (7, 'Trung tam co lop Yoga nao cho nguoi moi khong?', '2026-12-27 08:58:11.5778', NULL, 0, NULL, 'USER', 2, NULL);
+INSERT INTO public.chat_messages VALUES (8, 'Chào bạn, tại ZenflowYOGA chúng tôi có lớp dành riêng cho người mới:
+
+* **Yoga Cơ bản cho Người mới** (Mã: CLS-BASIC)
+  * **Hình thức:** Offline
+  * **Học phí:** 1.200.000đ
+  * **Lịch học gần nhất:** Ngày 28/12/2026 từ 07:00 - 08:00 tại Cơ sở Quận 1 - Phòng Sen.
+* Ngoài ra, chúng tôi còn có **Yoga Cơ bản Tại nhà 30 Ngày** (Mã: ONL-BASIC-01, Giá: 690.000đ) nếu bạn muốn học trực tuyến.
+
+Bạn có muốn đăng ký lớp học này không? Hãy để lại **SĐT hoặc Email**, tư vấn viên của ZenflowYOGA sẽ liên hệ hỗ trợ bạn ngay nhé!', '2026-12-27 08:58:13.345664', 'CLASSES', 1761, 'GEMINI_AI', 'BOT', 2, '[{"type":"CLASS","id":1,"title":"Yoga Cơ bản cho Người mới","subtitle":"BEGINNER • 60 phút","priceDisplay":"1.200.000đ","url":"classes.html"}]');
+INSERT INTO public.chat_messages VALUES (9, 'Trung tam co lop Yoga nao cho nguoi moi khong?', '2026-12-27 08:58:50.480809', NULL, 0, NULL, 'USER', 3, NULL);
+INSERT INTO public.chat_messages VALUES (10, 'Chào bạn, tại ZenflowYOGA chúng tôi có lớp dành riêng cho người mới:
+
+* **Yoga Cơ bản cho Người mới** (Mã: CLS-BASIC, Hình thức: OFFLINE, Học phí: 1.200.000đ)
+  * Lịch học gần nhất: Ngày 28/12/2026 (07:00-08:00) tại Cơ sở Quận 1 - Phòng Sen.
+* **Yoga Cơ bản Tại nhà 30 Ngày** (Mã: ONL-OS-BASIC-01 / ONL-BASIC-01, Hình thức: ONLINE, Giá: 690.000đ)
+
+Bạn có thể để lại SĐT hoặc Email để tư vấn viên liên hệ hỗ trợ bạn đăng ký lớp phù hợp nhất nhé!', '2026-12-27 08:58:51.802412', 'CLASSES', 1319, 'GEMINI_AI', 'BOT', 3, '[{"type":"CLASS","id":1,"title":"Yoga Cơ bản cho Người mới","subtitle":"BEGINNER • 60 phút","priceDisplay":"1.200.000đ","url":"classes.html"}]');
+INSERT INTO public.chat_messages VALUES (11, 'Lịch học tuần này', '2026-12-27 08:59:40.268808', NULL, 0, NULL, 'USER', 4, NULL);
+INSERT INTO public.chat_messages VALUES (12, 'Chào bạn Trần Ngọc Mai! Lịch học trực tiếp sắp tới tại trung tâm ZenflowYOGA trong 14 ngày tới như sau:
+
+* **Yoga Cơ bản cho Người mới**
+  - Thời gian: 28/12/2026 | 07:00 - 08:00
+  - Địa điểm: Cơ sở Quận 1 - Phòng Sen (Còn 20 chỗ)
+
+* **Yoga Trị liệu Cột sống & Vai Gáy**
+  - Thời gian: 29/12/2026 | 18:00 - 19:15
+  - Địa điểm: Cơ sở Quận 1 - Phòng Bình An (Còn 15 chỗ)
+
+* **Đào tạo HLV Yoga Chuyên nghiệp 200h**
+  - Thời gian: 01/01/2027 | 08:30 - 11:30
+  - Địa điểm: Cơ sở Quận 3 - Hội trường Lớn (Còn 25 chỗ)
+
+Bên cạnh đó, bạn cũng đang sở hữu khóa học **Yoga Cơ bản Tại nhà 30 Ngày** (hình thức online), bạn có thể chủ động luyện tập bất cứ lúc nào nhé! 
+
+Nếu bạn cần tư vấn chi tiết hơn hoặc đăng ký lớp, vui lòng để lại số điện thoại hoặc liên hệ Hotline **1900 6868**. Chúc bạn có những giờ tập luyện thư giãn và tràn đầy năng lượng!', '2026-12-27 08:59:41.939338', 'SCHEDULES', 1668, 'GEMINI_AI', 'BOT', 4, '[{"type":"SCHEDULE","id":1,"title":"Yoga Cơ bản cho Người mới","subtitle":"28/12/2026 • 07:00 • Cơ sở Quận 1 - Phòng Sen","priceDisplay":"Còn 20 chỗ","url":"classes.html"},{"type":"SCHEDULE","id":2,"title":"Yoga Trị liệu Cột sống & Vai Gáy","subtitle":"29/12/2026 • 18:00 • Cơ sở Quận 1 - Phòng Bình An","priceDisplay":"Còn 15 chỗ","url":"classes.html"},{"type":"SCHEDULE","id":3,"title":"Đào tạo HLV Yoga Chuyên nghiệp 200h","subtitle":"01/01/2027 • 08:30 • Cơ sở Quận 3 - Hội trường Lớn","priceDisplay":"Còn 25 chỗ","url":"classes.html"}]');
+INSERT INTO public.chat_messages VALUES (13, 'Tóm tắt doanh thu hôm nay', '2026-12-27 09:00:17.354543', NULL, 0, NULL, 'USER', 5, NULL);
+INSERT INTO public.chat_messages VALUES (14, 'Chào bạn, dưới đây là tóm tắt số liệu tài chính và đơn hàng của hệ thống ZenflowYOGA:
+
+- **Doanh thu đã xác nhận (PAID/COMPLETED):** 690.000đ
+- **Đơn hủy tách riêng:** 1 đơn (690.000đ)
+- **Đơn hoàn tiền tách riêng:** 0 đơn (0đ)
+- **Đơn đang chờ thanh toán / chờ kế toán đối soát:** 1 đơn
+  + Mã đơn: ORD-SEED-002 | Khóa học: Yoga Giảm cân & Săn chắc 21 Ngày | Giá trị: 1.190.000đ | Trạng thái: AWAITING_VERIFICATION', '2026-12-27 09:00:18.518124', 'ADMIN_REVENUE', 1161, 'GEMINI_AI', 'BOT', 5, '[{"type":"ADMIN_TAB","id":null,"title":"Mở tab Báo cáo Tổng hợp","subtitle":"Lọc theo kỳ và xuất CSV","priceDisplay":null,"url":"admin.html"}]');
+INSERT INTO public.chat_messages VALUES (15, 'Lịch học tuần này', '2026-12-27 09:00:38.319445', NULL, 0, NULL, 'USER', 6, NULL);
+INSERT INTO public.chat_messages VALUES (16, 'Chào bạn, dưới đây là lịch học trực tiếp trong thời gian tới tại ZenflowYOGA:
+
+* **Yoga Cơ bản cho Người mới**
+  * Thời gian: 07:00 - 08:00, ngày 28/12/2026
+  * Địa điểm: Cơ sở Quận 1 - Phòng Sen (Còn 20/20 chỗ)
+
+* **Yoga Trị liệu Cột sống & Vai Gáy**
+  * Thời gian: 18:00 - 19:15, ngày 29/12/2026
+  * Địa điểm: Cơ sở Quận 1 - Phòng Bình An (Còn 15/15 chỗ)
+
+* **Đào tạo HLV Yoga Chuyên nghiệp 200h**
+  * Thời gian: 08:30 - 11:30, ngày 01/01/2027
+  * Địa điểm: Cơ sở Quận 3 - Hội trường Lớn (Còn 25/25 chỗ)
+
+Bạn muốn đăng ký tham gia lớp học nào? Hãy để lại SĐT hoặc Email để tư vấn viên hỗ trợ bạn giữ chỗ ngay nhé!', '2026-12-27 09:00:39.659063', 'SCHEDULES', 1329, 'GEMINI_AI', 'BOT', 6, '[{"type":"SCHEDULE","id":1,"title":"Yoga Cơ bản cho Người mới","subtitle":"28/12/2026 • 07:00 • Cơ sở Quận 1 - Phòng Sen","priceDisplay":"Còn 20 chỗ","url":"classes.html"},{"type":"SCHEDULE","id":2,"title":"Yoga Trị liệu Cột sống & Vai Gáy","subtitle":"29/12/2026 • 18:00 • Cơ sở Quận 1 - Phòng Bình An","priceDisplay":"Còn 15 chỗ","url":"classes.html"},{"type":"SCHEDULE","id":3,"title":"Đào tạo HLV Yoga Chuyên nghiệp 200h","subtitle":"01/01/2027 • 08:30 • Cơ sở Quận 3 - Hội trường Lớn","priceDisplay":"Còn 25 chỗ","url":"classes.html"}]');
+INSERT INTO public.chat_messages VALUES (17, 'Xem lớp Yoga trực tiếp', '2026-12-27 09:02:16.150535', NULL, 0, NULL, 'USER', 6, NULL);
+INSERT INTO public.chat_messages VALUES (18, 'Chào bạn, dưới đây là danh sách các lớp học Yoga trực tiếp đang mở tại ZenflowYOGA:
+
+* **Yoga Cơ bản cho Người mới**
+  * Học phí: 1.200.000đ | Hình thức: Offline
+  * Lịch học: 07:00 - 08:00, Ngày 28/12/2026 tại Cơ sở Quận 1 - Phòng Sen (Còn 20/20 chỗ)
+
+* **Yoga Trị liệu Cột sống & Vai Gáy**
+  * Học phí: 1.800.000đ | Hình thức: Offline
+  * Lịch học: 18:00 - 19:15, Ngày 29/12/2026 tại Cơ sở Quận 1 - Phòng Bình An (Còn 15/15 chỗ)
+
+* **Đào tạo HLV Yoga Chuyên nghiệp 200h**
+  * Học phí: Liên hệ tư vấn | Hình thức: Hybrid
+  * Lịch học: 08:30 - 11:30, Ngày 01/01/2027 tại Cơ sở Quận 3 - Hội trường Lớn (Còn 25/25 chỗ)
+
+Bạn muốn đăng ký lớp nào hoặc cần tư vấn thêm, hãy để lại số điện thoại hoặc email để tư vấn viên liên hệ hỗ trợ bạn ngay nhé!', '2026-12-27 09:02:17.671791', 'CLASSES', 1519, 'GEMINI_AI', 'BOT', 6, '[{"type":"CLASS","id":1,"title":"Yoga Cơ bản cho Người mới","subtitle":"BEGINNER • 60 phút","priceDisplay":"1.200.000đ","url":"classes.html"},{"type":"CLASS","id":2,"title":"Yoga Trị liệu Cột sống & Vai Gáy","subtitle":"ALL_LEVELS • 75 phút","priceDisplay":"1.800.000đ","url":"classes.html"},{"type":"CLASS","id":3,"title":"Đào tạo HLV Yoga Chuyên nghiệp 200h","subtitle":"ADVANCED • 180 phút","priceDisplay":"Liên hệ tư vấn","url":"classes.html"}]');
+INSERT INTO public.chat_messages VALUES (19, 'Cho mình hỏi lịch lớp Yoga tuần này?', '2026-12-27 09:56:35.255866', NULL, 0, NULL, 'USER', 7, NULL);
+INSERT INTO public.chat_messages VALUES (20, 'Chào bạn, gửi bạn lịch các lớp Yoga trực tiếp sắp tới tại ZenflowYOGA nhé:
+
+- **Yoga Cơ bản cho Người mới**
+  - Thời gian: 28/12/2026 | 07:00 - 08:00
+  - Địa điểm: Cơ sở Quận 1 - Phòng Sen (Còn 20/20 chỗ)
+- **Yoga Trị liệu Cột sống & Vai Gáy**
+  - Thời gian: 29/12/2026 | 18:00 - 19:15
+  - Địa điểm: Cơ sở Quận 1 - Phòng Bình An (Còn 15/15 chỗ)
+- **Đào tạo HLV Yoga Chuyên nghiệp 200h**
+  - Thời gian: 01/01/2027 | 08:30 - 11:30
+  - Địa điểm: Cơ sở Quận 3 - Hội trường Lớn (Còn 25/25 chỗ)
+
+Bạn muốn đăng ký tham gia lớp nào, hãy để lại SĐT hoặc Email để tư vấn viên hỗ trợ bạn giữ chỗ ngay nhé! 🧘‍♀️', '2026-12-27 09:56:37.189314', 'SCHEDULES', 1918, 'GEMINI_AI', 'BOT', 7, '[{"type":"SCHEDULE","id":1,"title":"Yoga Cơ bản cho Người mới","subtitle":"28/12/2026 • 07:00 • Cơ sở Quận 1 - Phòng Sen","priceDisplay":"Còn 20 chỗ","url":"classes.html"},{"type":"SCHEDULE","id":2,"title":"Yoga Trị liệu Cột sống & Vai Gáy","subtitle":"29/12/2026 • 18:00 • Cơ sở Quận 1 - Phòng Bình An","priceDisplay":"Còn 15 chỗ","url":"classes.html"},{"type":"SCHEDULE","id":3,"title":"Đào tạo HLV Yoga Chuyên nghiệp 200h","subtitle":"01/01/2027 • 08:30 • Cơ sở Quận 3 - Hội trường Lớn","priceDisplay":"Còn 25 chỗ","url":"classes.html"}]');
+INSERT INTO public.chat_messages VALUES (21, 'tôi muốn liên hệ bạn qua fb', '2026-12-27 10:20:07.099903', NULL, 0, NULL, 'USER', 8, NULL);
+INSERT INTO public.chat_messages VALUES (22, 'Chào bạn, 
+
+Hiện tại dữ liệu công khai của trung tâm ZenflowYOGA không có thông tin về trang Facebook. Bạn có thể liên hệ với chúng tôi qua các kênh chính thức sau:
+* **Hotline:** 1900 6868
+* **Email:** support@yogadaily.vn
+* **Địa chỉ:** 123 Nguyễn Đình Chiểu, Quận 3, TP.HCM
+* **Giờ làm việc:** 06:00 - 21:00 hằng ngày
+
+Nếu bạn cần tư vấn chi tiết hơn, hãy để lại **SĐT hoặc Email** tại đây để tư vấn viên của chúng tôi liên hệ hỗ trợ bạn ngay nhé!', '2026-12-27 10:20:08.524793', 'CONTACT', 1420, 'GEMINI_AI', 'BOT', 8, '[{"type":"PAGE","id":null,"title":"Trang Giới thiệu & Liên hệ","subtitle":"Gửi biểu mẫu liên hệ hoặc xem bản đồ","priceDisplay":null,"url":"about.html#contact"}]');
+INSERT INTO public.chat_messages VALUES (23, 'còn zalo ?', '2026-12-27 10:20:18.245628', NULL, 0, NULL, 'USER', 8, NULL);
+INSERT INTO public.chat_messages VALUES (24, 'Chào bạn, 
+
+Hiện tại dữ liệu công khai của trung tâm ZenflowYOGA không có thông tin liên hệ qua Zalo. Bạn có thể kết nối với chúng tôi qua các kênh chính thức sau:
+* **Hotline:** 1900 6868
+* **Email:** support@yogadaily.vn
+* **Địa chỉ:** 123 Nguyễn Đình Chiểu, Quận 3, TP.HCM
+* **Giờ làm việc:** 06:00 - 21:00 hằng ngày
+
+Bạn vui lòng để lại **SĐT hoặc Email** trong khung chat này để tư vấn viên của chúng tôi liên hệ hỗ trợ bạn nhanh chóng nhé!', '2026-12-27 10:20:19.526492', 'GENERAL', 1278, 'GEMINI_AI', 'BOT', 8, NULL);
+INSERT INTO public.chat_messages VALUES (25, 'Cho minh xin link facebook', '2026-12-27 10:27:45.992329', NULL, 0, NULL, 'USER', 9, NULL);
+INSERT INTO public.chat_messages VALUES (26, 'Chào bạn, bạn có thể truy cập và nhắn tin trực tiếp qua Facebook chính thức của ZenflowYOGA tại đây nhé: https://www.facebook.com/thanh.phuc.930603
+
+Chúc bạn một ngày nhiều năng lượng! Nếu cần hỗ trợ thêm, bạn cứ nhắn cho mình nhé.', '2026-12-27 10:27:47.797846', 'FAQ', 1799, 'GEMINI_AI', 'BOT', 9, '[{"type":"PAGE","id":7,"title":"Mở Facebook chính thức ↗","subtitle":"Hướng dẫn từ ZenflowYOGA","priceDisplay":null,"url":"https://www.facebook.com/thanh.phuc.930603"}]');
+INSERT INTO public.chat_messages VALUES (27, 'tôi muốn liên hệ fb', '2026-12-27 10:30:49.42278', NULL, 0, NULL, 'USER', 10, NULL);
+INSERT INTO public.chat_messages VALUES (28, 'Chào bạn, hệ thống ZenflowYOGA hiện ghi nhận các nguồn liên hệ và Lead đang có trên hệ thống bao gồm:
+- Tổng số Lead toàn hệ thống: 3
+- Lead trạng thái NEW cần chăm sóc (2):
+  + Phạm Quỳnh Anh (Nguồn: CONTACT_PAGE, quan tâm: Lớp Yoga Doanh nghiệp)
+  + Nguyễn Thảo Vy (Nguồn: WEBSITE_CONSULTATION, quan tâm: Yoga Trị liệu Cổ Vai Gáy)
+
+*Lưu ý:* Ngữ cảnh hiện tại của ADMIN không chứa thông tin về đường link Facebook cụ thể của hệ thống. Bạn vui lòng kiểm tra lại cấu hình kênh truyền thông (CMS/FAQ) hoặc phân quyền liên quan nếu cần thêm thông tin này.', '2026-12-27 10:30:50.876598', 'ADMIN_OVERVIEW', 1450, 'GEMINI_AI', 'BOT', 10, NULL);
+INSERT INTO public.chat_messages VALUES (29, 'tôi muốn liên hệ fb', '2026-12-27 10:31:42.78071', NULL, 0, NULL, 'USER', 11, NULL);
+INSERT INTO public.chat_messages VALUES (30, 'Dạ, bạn có thể truy cập và nhắn tin trực tiếp qua trang Facebook chính thức của ZenflowYOGA tại đây nhé: 
+https://www.facebook.com/thanh.phuc.930603 
+
+Trung tâm luôn sẵn sàng hỗ trợ bạn! 🌸', '2026-12-27 10:31:43.956505', 'FAQ', 1173, 'GEMINI_AI', 'BOT', 11, '[{"type":"PAGE","id":7,"title":"Mở Facebook chính thức ↗","subtitle":"Hướng dẫn từ ZenflowYOGA","priceDisplay":null,"url":"https://www.facebook.com/thanh.phuc.930603"}]');
+INSERT INTO public.chat_messages VALUES (31, 'tôi muốn liên hệ qua fb', '2026-12-27 10:31:56.291484', NULL, 0, NULL, 'USER', 10, NULL);
+INSERT INTO public.chat_messages VALUES (32, 'Chào bạn, với vai trò ADMIN, hiện hệ thống ZenflowYOGA không lưu trữ đường link Facebook cụ thể trong phạm vi dữ liệu được phân quyền. 
+
+Tuy nhiên, hệ thống hiện ghi nhận các thông tin liên quan đến Lead và kênh truyền thông như sau:
+- **Tổng số Lead toàn hệ thống:** 3
+- **Lead trạng thái NEW cần chăm sóc (2):**
+  + Phạm Quỳnh Anh (Nguồn: CONTACT_PAGE, quan tâm: Lớp Yoga Doanh nghiệp)
+  + Nguyễn Thảo Vy (Nguồn: WEBSITE_CONSULTATION, quan tâm: Yoga Trị liệu Cổ Vai Gáy)
+- **FAQ đang bật:** 7 bài
+- **Bài viết Blog đã xuất bản:** 2 bài
+
+Vui lòng kiểm tra lại cấu hình kênh truyền thông (CMS/FAQ) trên hệ thống nếu bạn cần cập nhật hoặc tìm kiếm thông tin liên kết Facebook.', '2026-12-27 10:31:57.541294', 'ADMIN_OVERVIEW', 1247, 'GEMINI_AI', 'BOT', 10, NULL);
 
 
 --
 -- Data for Name: chat_sessions; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-INSERT INTO public.chat_sessions VALUES (1, 'STUDENT', 'CUSTOMER', 'WEB_WIDGET', '2026-12-27 08:11:58.234552', '2026-12-27 08:12:45.330894', NULL, 6, 'e8a798f4-dd81-4eeb-8fc8-dbac9bf4620a', 'OPEN', '2026-12-27 08:12:45.330894', 7, 'student@yogadaily.vn', 'Trần Ngọc Mai');
+INSERT INTO public.chat_sessions VALUES (1, 'STUDENT', 'CUSTOMER', 'WEB_WIDGET', '2026-12-27 08:11:58.234552', '2026-12-27 08:12:45.330894', NULL, 6, 'e8a798f4-dd81-4eeb-8fc8-dbac9bf4620a', 'OPEN', '2026-12-27 08:12:45.330894', 7, 'student@yogadaily.vn', 'Trần Ngọc Mai', NULL, false, NULL);
+INSERT INTO public.chat_sessions VALUES (2, 'GUEST', 'CUSTOMER', 'WEB_WIDGET', '2026-12-27 08:58:11.538446', '2026-12-27 08:58:13.347677', NULL, 2, '5484ef99-05b6-4ed8-9c5e-0535226b9c50', 'OPEN', '2026-12-27 08:58:13.358202', NULL, NULL, NULL, NULL, false, NULL);
+INSERT INTO public.chat_sessions VALUES (3, 'GUEST', 'CUSTOMER', 'WEB_WIDGET', '2026-12-27 08:58:50.477301', '2026-12-27 08:58:51.804912', NULL, 2, 'dd17882b-7212-4a04-bae6-ec8a9a72e3bd', 'OPEN', '2026-12-27 08:58:51.805413', NULL, NULL, NULL, NULL, false, NULL);
+INSERT INTO public.chat_sessions VALUES (4, 'STUDENT', 'CUSTOMER', 'WEB_WIDGET', '2026-12-27 08:59:40.257027', '2026-12-27 08:59:41.941852', NULL, 2, 'dd0e86a0-4d95-4a0f-bce0-ff2628b0ac45', 'OPEN', '2026-12-27 08:59:41.942851', 7, 'student@yogadaily.vn', 'Trần Ngọc Mai', NULL, false, NULL);
+INSERT INTO public.chat_sessions VALUES (5, 'ADMIN', 'ADMIN', 'ADMIN_COPILOT', '2026-12-27 09:00:17.348488', '2026-12-27 09:00:18.519622', NULL, 2, '88e7566f-3ece-4e19-ada7-077dd8477729', 'OPEN', '2026-12-27 09:00:18.519622', 1, 'admin@yogadaily.vn', 'Quản trị viên Hệ thống', NULL, false, NULL);
+INSERT INTO public.chat_sessions VALUES (6, 'ADMIN', 'CUSTOMER', 'WEB_WIDGET', '2026-12-27 09:00:38.313865', '2026-12-27 09:02:17.673789', NULL, 4, 'ad39bb74-06a3-4f94-b3a6-7fd97e9c984c', 'OPEN', '2026-12-27 09:02:17.67429', 1, 'admin@yogadaily.vn', 'Quản trị viên Hệ thống', NULL, false, NULL);
+INSERT INTO public.chat_sessions VALUES (7, 'GUEST', 'CUSTOMER', 'MESSENGER', '2026-12-27 09:56:35.246265', '2026-12-27 09:56:37.191827', NULL, 2, 'b361193d-b619-4498-ae33-daf679d6b5bd', 'OPEN', '2026-12-27 09:56:37.192333', NULL, 'fb-live-check-01', 'Nguyễn Thảo Vy', 'fb-live-check-01', false, NULL);
+INSERT INTO public.chat_sessions VALUES (8, 'ADMIN', 'CUSTOMER', 'WEB_WIDGET', '2026-12-27 10:20:07.091803', '2026-12-27 10:20:19.528684', NULL, 4, 'edf0cbe5-be25-4593-bd31-5aa276075005', 'OPEN', '2026-12-27 10:20:19.529188', 1, 'admin@yogadaily.vn', 'Quản trị viên Hệ thống', NULL, false, NULL);
+INSERT INTO public.chat_sessions VALUES (9, 'GUEST', 'CUSTOMER', 'WEB_WIDGET', '2026-12-27 10:27:45.939888', '2026-12-27 10:27:47.816088', NULL, 2, 'e8cea3d8-35b2-4056-bcbe-2620c52fe2ec', 'OPEN', '2026-12-27 10:27:47.826922', NULL, NULL, NULL, NULL, false, NULL);
+INSERT INTO public.chat_sessions VALUES (11, 'GUEST', 'CUSTOMER', 'MESSENGER', '2026-12-27 10:31:42.766757', '2026-12-27 10:31:43.958533', NULL, 2, 'e8ae03b9-f21a-410c-b050-5c0995c08d30', 'OPEN', '2026-12-27 10:31:43.959046', NULL, 'fb-customer-001', 'Thành Phúc', 'fb-customer-001', false, NULL);
+INSERT INTO public.chat_sessions VALUES (10, 'ADMIN', 'ADMIN', 'ADMIN_COPILOT', '2026-12-27 10:30:49.417696', '2026-12-27 10:31:57.544914', NULL, 4, 'bb8658c4-0bd7-4fc1-b8ea-b5ca435a4157', 'OPEN', '2026-12-27 10:31:57.544914', 1, 'admin@yogadaily.vn', 'Quản trị viên Hệ thống', NULL, false, NULL);
 
 
 --
@@ -1673,29 +1942,31 @@ INSERT INTO public.chatbot_faqs VALUES (3, 'Xem các lớp trực tiếp', 'clas
 INSERT INTO public.chatbot_faqs VALUES (4, 'Liên hệ trung tâm', 'about.html#contact', true, 'ZenflowYOGA hỗ trợ học viên đổi khung giờ linh hoạt và giải quyết các yêu cầu hoàn/hủy theo quy định minh bạch của trung tâm. Bạn có thể liên hệ Hotline hoặc để lại thông tin ngay trong khung chat để Tư vấn viên hỗ trợ cụ thể cho đơn hàng của bạn.', 'POLICY', '2026-12-27 08:11:19.559135', 'bao luu,doi lich,hoan tien,chinh sach,huy khoa', 4, 'Chính sách bảo lưu, đổi lịch hoặc hỗ trợ học viên ra sao?', '2026-12-27 08:11:19.559135');
 INSERT INTO public.chatbot_faqs VALUES (5, 'Xem lịch tập tuần này', 'classes.html', true, 'Trung tâm đã trang bị sẵn thảm tập tiêu chuẩn, gạch Yoga, dây tập và khu vực nước uống. Bạn chỉ cần mặc trang phục co giãn thoải mái, mang khăn cá nhân và đến trước giờ tập khoảng 10 phút nhé!', 'GENERAL', '2026-12-27 08:11:19.561311', 'chuan bi,tham tap,quan ao,trang phuc,mang theo gi', 5, 'Cần chuẩn bị gì khi đi tập Yoga tại phòng tập?', '2026-12-27 08:11:19.561311');
 INSERT INTO public.chatbot_faqs VALUES (6, 'Khám phá Khóa Online', 'courses.html', true, 'Tùy từng khóa học Online sẽ có quyền truy cập **Trọn đời (LIFETIME)** hoặc theo số ngày cố định hiển thị rõ trên thẻ thông tin khóa học. Hệ thống tự động lưu tiến độ từng bài học để bạn dễ dàng học tiếp trên mọi thiết bị.', 'COURSES', '2026-12-27 08:11:19.562424', 'thoi han,xem lai,tron doi,bao lau,video', 6, 'Khóa học Yoga Online có giới hạn thời gian xem video không?', '2026-12-27 08:11:19.562424');
+INSERT INTO public.chatbot_faqs VALUES (7, 'Mở Facebook chính thức ↗', 'https://www.facebook.com/thanh.phuc.930603', true, 'Bạn có thể truy cập và nhắn tin trực tiếp qua Facebook chính thức tại: https://www.facebook.com/thanh.phuc.930603', 'GENERAL', '2026-12-27 10:23:51.474878', 'facebook,fb,fanpage,trang facebook,link facebook,page', 7, 'Trang Facebook chính thức của ZenflowYOGA là gì?', '2026-12-27 10:23:51.474878');
 
 
 --
 -- Data for Name: class_registrations; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
+INSERT INTO public.class_registrations VALUES (1, 2, 2, 9, 'CLS-ORD-20261227-01B66D', 1200000.00, 0.00, 1200000.00, NULL, 'CASH', 'CANCELLED', 'CLS-TX-1058C77C-F', NULL, NULL, 'CANCELLED', '2026-12-27 09:58:39.91215', 'MESSENGER', 7, 1, NULL, 'Kiểm thử hoàn tất - hoàn lại chỗ trống');
 
 
 --
 -- Data for Name: class_schedules; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-INSERT INTO public.class_schedules VALUES (1, 1, 1, '2026-12-28', '07:00:00', '08:00:00', 'Cơ sở Quận 1 - Phòng Sen', 'OFFLINE', 20, 0, 'OPEN', 'Khai giảng tuần này', 0, '2026-12-27 08:11:19.398636');
 INSERT INTO public.class_schedules VALUES (3, 3, 1, '2027-01-01', '08:30:00', '11:30:00', 'Cơ sở Quận 3 - Hội trường Lớn', 'HYBRID', 25, 0, 'OPEN', 'Lịch khai giảng khóa mới', 0, '2026-12-27 08:11:19.406741');
 INSERT INTO public.class_schedules VALUES (4, 1, 3, '2026-12-25', '17:30:00', '18:30:00', 'Cơ sở Quận 1 - Phòng Sen', 'OFFLINE', 20, 0, 'EXPIRED', 'Buổi đã diễn ra', 0, '2026-12-27 08:11:19.409741');
-INSERT INTO public.class_schedules VALUES (2, 2, 2, '2026-12-29', '18:00:00', '19:15:00', 'Cơ sở Quận 1 - Phòng Bình An', 'OFFLINE', 15, 0, 'OPEN', 'Sẵn sàng nhận đăng ký', 0, '2026-12-27 08:11:19.404664');
+INSERT INTO public.class_schedules VALUES (1, 1, 1, '2026-12-28', '07:00:00', '08:00:00', 'Cơ sở Quận 1 - Phòng Sen', 'OFFLINE', 20, 0, 'OPEN', 'Khai giảng tuần này', 2, '2026-12-27 08:11:19.398636');
+INSERT INTO public.class_schedules VALUES (2, 2, 2, '2026-12-29', '18:00:00', '19:15:00', 'Cơ sở Quận 1 - Phòng Bình An', 'OFFLINE', 15, 0, 'OPEN', 'Sẵn sàng nhận đăng ký', 2, '2026-12-27 08:11:19.404664');
 
 
 --
 -- Data for Name: course_enrollments; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-INSERT INTO public.course_enrollments VALUES (1, 7, 1, NULL, NULL, 'ADMIN_GRANT', 'ACTIVE', '2026-12-27 08:11:19.510714', NULL, NULL, 0);
+INSERT INTO public.course_enrollments VALUES (1, 7, 1, NULL, NULL, 'ADMIN_GRANT', 'ACTIVE', '2026-12-27 08:11:19.510714', NULL, NULL, 0, NULL, 0);
 
 
 --
@@ -1729,6 +2000,25 @@ INSERT INTO public.course_modules VALUES (3, 2, 'Chương 1: Giải tỏa Cổ V
 -- Data for Name: email_logs; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
+INSERT INTO public.email_logs VALUES (1, 'hv.0909888777@zenflow.vn', '[ZenflowYOGA] Thông báo đăng ký lớp Yoga Cơ bản cho Người mới', 'Xin chào Nguyễn Thảo Vy,
+
+Nhân viên ZenflowYOGA đã hoàn tất giữ chỗ lớp Yoga Cơ bản cho Người mới cho bạn.
+- Kênh tiếp nhận: MESSENGER
+- Lịch học: 2026-12-28 (07:00 - 08:00)
+- Địa điểm: Cơ sở Quận 1 - Phòng Sen
+- Mã đăng ký: CLS-ORD-20261227-01B66D
+- Trạng thái thanh toán: PENDING_VERIFICATION', 'CLASS_REGISTERED', 'LOGGED', NULL, '2026-12-27 09:58:39.967964');
+INSERT INTO public.email_logs VALUES (2, 'hv.0909888777@zenflow.vn', '[ZenflowYOGA] Thông báo đổi lịch lớp Yoga Trị liệu Cột sống & Vai Gáy', 'Xin chào Nguyễn Thảo Vy,
+
+Lịch học của bạn đã được chuyển thành công:
+- Lịch cũ: Yoga Cơ bản cho Người mới (2026-12-28 07:00)
+- Lịch mới: Yoga Trị liệu Cột sống & Vai Gáy (2026-12-29 18:00 - 19:15)
+- Địa điểm: Cơ sở Quận 1 - Phòng Bình An
+- Ghi chú: Khách muốn tập buổi tối', 'CLASS_SWITCHED', 'LOGGED', NULL, '2026-12-27 09:59:20.167966');
+INSERT INTO public.email_logs VALUES (3, 'hv.0909888777@zenflow.vn', '[ZenflowYOGA] Thông báo hủy lịch lớp Yoga Trị liệu Cột sống & Vai Gáy', 'Xin chào Nguyễn Thảo Vy,
+
+Đăng ký lớp Yoga Trị liệu Cột sống & Vai Gáy ngày 2026-12-29 đã được hủy theo yêu cầu.
+- Lý do: Kiểm thử hoàn tất - hoàn lại chỗ trống', 'CLASS_CANCELLED', 'LOGGED', NULL, '2026-12-27 09:59:38.58099');
 
 
 --
@@ -1761,6 +2051,9 @@ INSERT INTO public.lesson_progress VALUES (2, 1, 7, 2, 10, false, '2026-12-27 08
 -- Data for Name: notifications; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
+INSERT INTO public.notifications VALUES (1, 9, 'CLASS_REGISTERED', 'Đã giữ chỗ lớp học thành công', 'Nhân viên ZenflowYOGA đã đăng ký lớp ''Yoga Cơ bản cho Người mới'' ngày 2026-12-28 (07:00) cho bạn.', false, '2026-12-27 09:58:39.956624');
+INSERT INTO public.notifications VALUES (2, 9, 'CLASS_SWITCHED', 'Đổi lịch học thành công', 'Lịch học của bạn đã được chuyển sang ''Yoga Trị liệu Cột sống & Vai Gáy'' ngày 2026-12-29 lúc 18:00.', false, '2026-12-27 09:59:20.161909');
+INSERT INTO public.notifications VALUES (3, 9, 'CLASS_CANCELLED', 'Thông báo hủy đăng ký lớp', 'Đăng ký lớp ''Yoga Trị liệu Cột sống & Vai Gáy'' ngày 2026-12-29 đã được hủy. Lý do: Kiểm thử hoàn tất - hoàn lại chỗ trống', false, '2026-12-27 09:59:38.57643');
 
 
 --
@@ -1818,6 +2111,12 @@ INSERT INTO public.promotions VALUES (2, 'SAVE100K', 'Voucher giảm trực ti�
 --
 
 INSERT INTO public.revoked_tokens VALUES (1, '11a8efc65c0f4623db94ff20f7040d6255683d87b8bc3e6f2f118441e3642856', '2026-12-28 08:12:28', '2026-12-27 08:14:12.273855');
+INSERT INTO public.revoked_tokens VALUES (2, '2332ffb0b59de69381363d20f50d9734b7265296bce3250ad31285b9c31d5120', '2026-12-28 08:14:20', '2026-12-27 08:59:17.132779');
+INSERT INTO public.revoked_tokens VALUES (3, '20d581191d7f07df6f9ec4046c1cee545efe6e2524b0b4b215b3ede56fbc682c', '2026-12-28 08:59:27', '2026-12-27 08:59:48.840389');
+INSERT INTO public.revoked_tokens VALUES (4, '9104467bd93b8e8a0dc98533d1e58b3db630bd550cf2084aa072b1a3c4c92aa1', '2026-12-28 09:00:01', '2026-12-27 09:55:57.796966');
+INSERT INTO public.revoked_tokens VALUES (5, '0214135164b2ce495500a8012cf39abd9177e69eb03e448bb61a9565f64fa7ec', '2026-12-28 10:15:48', '2026-12-27 10:16:03.64577');
+INSERT INTO public.revoked_tokens VALUES (6, '641e6b27bc9d92ba67eeb808f5018a97f23b74b531a5e444adfa6843eb67290f', '2026-12-28 10:16:11', '2026-12-27 10:16:20.421255');
+INSERT INTO public.revoked_tokens VALUES (7, 'c1afba439c7d6e4b6a8d92c628083ee03106c83c98370ea493972c264fd3b904', '2026-12-28 10:16:42', '2026-12-27 10:18:25.065541');
 
 
 --
@@ -1867,6 +2166,13 @@ INSERT INTO public.site_contents VALUES (7, 'draft-secret-promo', 'HOME', 'Trang
 
 
 --
+-- Data for Name: social_channel_links; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+INSERT INTO public.social_channel_links VALUES (1, 'DEFAULT', 'https://www.facebook.com/thanh.phuc.930603', 'https://zalo.me/02838996868', 'Facebook ZenflowYOGA', 'Zalo ZenflowYOGA', '2026-12-27 10:44:28.85884');
+
+
+--
 -- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
@@ -1878,6 +2184,7 @@ INSERT INTO public.users VALUES (5, 'Tư vấn viên Tuyển sinh', 'consultant@
 INSERT INTO public.users VALUES (6, 'HLV Nguyễn Minh Anh', 'instructor@yogadaily.vn', '$2a$10$dVJuXeWq0f7ILOqF3AhkfePKqz//A56tnEj9ZL4duP4TCKofo5QP.', '0901000006', NULL, 2, 'ACTIVE', 0, NULL, NULL, NULL, '2026-12-27 08:11:19.013683', '2026-12-27 08:11:19.013683');
 INSERT INTO public.users VALUES (7, 'Trần Ngọc Mai', 'student@yogadaily.vn', '$2a$10$19nMOs79xze8IlP/GfWYNeOUNwGdsLz23H0JI3WLSCtPu0ujobgaC', '0909111222', NULL, 1, 'ACTIVE', 0, NULL, NULL, NULL, '2026-12-27 08:11:19.091754', '2026-12-27 08:11:19.091754');
 INSERT INTO public.users VALUES (8, 'Lê Hoàng Nam', 'student2@yogadaily.vn', '$2a$10$6RY8bj4DfIy92AdWWeRdYuAHByVPipq9FD5jmWdkxjuo.WLwS4SNC', '0909333444', NULL, 1, 'ACTIVE', 0, NULL, NULL, NULL, '2026-12-27 08:11:19.212298', '2026-12-27 08:11:19.212298');
+INSERT INTO public.users VALUES (9, 'Nguyễn Thảo Vy', 'hv.0909888777@zenflow.vn', '$2a$10$3ANpO0rxXUCSTyVVuXFcn.DZ9tovX3p6CqSRDGWRj5Vv8K/mGQiH.', '0909888777', NULL, 1, 'ACTIVE', 0, NULL, NULL, NULL, '2026-12-27 09:58:39.821363', '2026-12-27 09:58:39.821363');
 
 
 --
@@ -1902,7 +2209,7 @@ SELECT pg_catalog.setval('public.activation_codes_id_seq', 2, true);
 -- Name: audit_logs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.audit_logs_id_seq', 1, false);
+SELECT pg_catalog.setval('public.audit_logs_id_seq', 3, true);
 
 
 --
@@ -1920,31 +2227,38 @@ SELECT pg_catalog.setval('public.cancellation_requests_id_seq', 1, false);
 
 
 --
+-- Name: channel_tokens_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.channel_tokens_id_seq', 1, false);
+
+
+--
 -- Name: chat_messages_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.chat_messages_id_seq', 6, true);
+SELECT pg_catalog.setval('public.chat_messages_id_seq', 32, true);
 
 
 --
 -- Name: chat_sessions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.chat_sessions_id_seq', 1, true);
+SELECT pg_catalog.setval('public.chat_sessions_id_seq', 11, true);
 
 
 --
 -- Name: chatbot_faqs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.chatbot_faqs_id_seq', 6, true);
+SELECT pg_catalog.setval('public.chatbot_faqs_id_seq', 7, true);
 
 
 --
 -- Name: class_registrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.class_registrations_id_seq', 1, false);
+SELECT pg_catalog.setval('public.class_registrations_id_seq', 1, true);
 
 
 --
@@ -1986,7 +2300,7 @@ SELECT pg_catalog.setval('public.course_reviews_id_seq', 1, false);
 -- Name: email_logs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.email_logs_id_seq', 1, false);
+SELECT pg_catalog.setval('public.email_logs_id_seq', 3, true);
 
 
 --
@@ -2014,7 +2328,7 @@ SELECT pg_catalog.setval('public.lesson_progress_id_seq', 2, true);
 -- Name: notifications_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.notifications_id_seq', 1, false);
+SELECT pg_catalog.setval('public.notifications_id_seq', 3, true);
 
 
 --
@@ -2056,7 +2370,7 @@ SELECT pg_catalog.setval('public.promotions_id_seq', 2, true);
 -- Name: revoked_tokens_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.revoked_tokens_id_seq', 1, true);
+SELECT pg_catalog.setval('public.revoked_tokens_id_seq', 7, true);
 
 
 --
@@ -2074,10 +2388,17 @@ SELECT pg_catalog.setval('public.site_contents_id_seq', 7, true);
 
 
 --
+-- Name: social_channel_links_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.social_channel_links_id_seq', 1, true);
+
+
+--
 -- Name: users_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.users_id_seq', 8, true);
+SELECT pg_catalog.setval('public.users_id_seq', 9, true);
 
 
 --
@@ -2133,6 +2454,22 @@ ALTER TABLE ONLY public.blog_posts
 
 ALTER TABLE ONLY public.cancellation_requests
     ADD CONSTRAINT cancellation_requests_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: channel_tokens channel_tokens_channel_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.channel_tokens
+    ADD CONSTRAINT channel_tokens_channel_key UNIQUE (channel);
+
+
+--
+-- Name: channel_tokens channel_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.channel_tokens
+    ADD CONSTRAINT channel_tokens_pkey PRIMARY KEY (id);
 
 
 --
@@ -2424,6 +2761,22 @@ ALTER TABLE ONLY public.site_contents
 
 
 --
+-- Name: social_channel_links social_channel_links_config_key_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.social_channel_links
+    ADD CONSTRAINT social_channel_links_config_key_key UNIQUE (config_key);
+
+
+--
+-- Name: social_channel_links social_channel_links_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.social_channel_links
+    ADD CONSTRAINT social_channel_links_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: course_enrollments uk2ikyy9u68ld3vnvq089m4j1xg; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -2514,6 +2867,20 @@ CREATE INDEX idx_audit_logs_entity ON public.audit_logs USING btree (entity_type
 --
 
 CREATE INDEX idx_blog_posts_status_cat ON public.blog_posts USING btree (status, category);
+
+
+--
+-- Name: idx_chat_sessions_channel_ext; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_chat_sessions_channel_ext ON public.chat_sessions USING btree (channel, external_user_id);
+
+
+--
+-- Name: idx_class_registrations_channel_status; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_class_registrations_channel_status ON public.class_registrations USING btree (source_channel, status);
 
 
 --
@@ -2932,5 +3299,5 @@ ALTER TABLE ONLY public.yoga_classes
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 6tmtsIuVPyHdKfGLyiI1g4hx0irZoimxOqSNJqevqkKdTR0tcY7BtddDWugPab1
+\unrestrict vA9Z4kZKzw3pk2KTCDd8wFex01OF9vBtDXGyowBMqRRcQQPXH6ldbkdilKuc9KL
 

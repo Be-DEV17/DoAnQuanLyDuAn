@@ -57,6 +57,21 @@ public class ClassRegistration {
     @Column(nullable = false, length = 25)
     private String status = "REGISTERED"; // REGISTERED, CANCELLED
 
+    @Column(name = "source_channel", nullable = false, length = 30)
+    private String sourceChannel = "WEB"; // WEB, MESSENGER, ZALO_OA, COUNTER, IMPORT
+
+    @Column(name = "chat_session_id")
+    private Long chatSessionId;
+
+    @Column(name = "registered_by_user_id")
+    private Long registeredByUserId;
+
+    @Column(name = "reminder_sent_at")
+    private LocalDateTime reminderSentAt;
+
+    @Column(length = 300)
+    private String note;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
@@ -90,6 +105,16 @@ public class ClassRegistration {
     public void setPaidAt(LocalDateTime paidAt) { this.paidAt = paidAt; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getSourceChannel() { return sourceChannel; }
+    public void setSourceChannel(String sourceChannel) { this.sourceChannel = sourceChannel; }
+    public Long getChatSessionId() { return chatSessionId; }
+    public void setChatSessionId(Long chatSessionId) { this.chatSessionId = chatSessionId; }
+    public Long getRegisteredByUserId() { return registeredByUserId; }
+    public void setRegisteredByUserId(Long registeredByUserId) { this.registeredByUserId = registeredByUserId; }
+    public LocalDateTime getReminderSentAt() { return reminderSentAt; }
+    public void setReminderSentAt(LocalDateTime reminderSentAt) { this.reminderSentAt = reminderSentAt; }
+    public String getNote() { return note; }
+    public void setNote(String note) { this.note = note; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

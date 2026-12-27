@@ -74,6 +74,7 @@ public class LmsDtos {
             Long id, Long userId, String studentEmail, Long courseId, String courseCode, String courseTitle,
             String thumbnailUrl, String grantSource, String status, LocalDateTime grantedAt,
             LocalDateTime expiresAt, String revokedReason, Integer progressPercent,
+            Integer totalSessions, Integer usedSessions, Integer remainingSessions,
             boolean pendingCancellation
     ) {
         public static EnrollmentDto from(CourseEnrollment e) {
@@ -86,6 +87,7 @@ public class LmsDtos {
                     e.getCourse().getId(), e.getCourse().getCode(), e.getCourse().getTitle(),
                     e.getCourse().getThumbnailUrl(), e.getGrantSource(), e.getStatus(),
                     e.getGrantedAt(), e.getExpiresAt(), e.getRevokedReason(), e.getProgressPercent(),
+                    e.getTotalSessions(), e.getUsedSessions(), e.getRemainingSessions(),
                     pendingCancellation
             );
         }

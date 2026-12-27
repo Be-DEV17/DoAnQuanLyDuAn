@@ -9,6 +9,9 @@ public class ChatSession {
 
     public static final String MODE_CUSTOMER = "CUSTOMER";
     public static final String MODE_ADMIN = "ADMIN";
+    public static final String CHANNEL_WEB_WIDGET = "WEB_WIDGET";
+    public static final String CHANNEL_MESSENGER = "MESSENGER";
+    public static final String CHANNEL_ZALO_OA = "ZALO_OA";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -33,10 +36,19 @@ public class ChatSession {
     private String visitorContact;
 
     @Column(nullable = false, length = 30)
-    private String channel = "WEB_WIDGET";
+    private String channel = CHANNEL_WEB_WIDGET;
+
+    @Column(name = "external_user_id", length = 120)
+    private String externalUserId;
+
+    @Column(name = "handoff_requested", nullable = false)
+    private boolean handoffRequested = false;
+
+    @Column(name = "assigned_staff_id")
+    private Long assignedStaffId;
 
     @Column(nullable = false, length = 30)
-    private String status = "OPEN"; // OPEN, LEAD_CAPTURED, CLOSED
+    private String status = "OPEN"; // OPEN, HANDOFF_REQUESTED, LEAD_CAPTURED, CLOSED
 
     @Column(name = "lead_id")
     private Long leadId;
@@ -74,6 +86,12 @@ public class ChatSession {
     public void setVisitorContact(String visitorContact) { this.visitorContact = visitorContact; }
     public String getChannel() { return channel; }
     public void setChannel(String channel) { this.channel = channel; }
+    public String getExternalUserId() { return externalUserId; }
+    public void setExternalUserId(String externalUserId) { this.externalUserId = externalUserId; }
+    public boolean isHandoffRequested() { return handoffRequested; }
+    public void setHandoffRequested(boolean handoffRequested) { this.handoffRequested = handoffRequested; }
+    public Long getAssignedStaffId() { return assignedStaffId; }
+    public void setAssignedStaffId(Long assignedStaffId) { this.assignedStaffId = assignedStaffId; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
     public Long getLeadId() { return leadId; }

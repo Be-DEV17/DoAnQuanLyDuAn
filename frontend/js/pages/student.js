@@ -178,7 +178,8 @@ function renderEnrollments() {
         <div class="card-body">
           <h3 class="card-title">${escapeHtml(e.courseTitle)}</h3>
           <p class="text-xs text-muted mb-sm">
-            Cấp quyền: ${formatDate(e.grantedAt)} • Hạn học: ${e.expiresAt ? formatDate(e.expiresAt) : 'Học mãi mãi'}
+            Cấp quyền: ${formatDate(e.grantedAt)} • Hạn dùng: ${e.expiresAt ? formatDate(e.expiresAt) : 'Trọn đời'}
+            ${e.totalSessions != null ? ` • Còn lại: <strong>${e.remainingSessions ?? 0}/${e.totalSessions} buổi</strong>` : ''}
           </p>
           ${e.revokedReason ? `<div class="alert alert-danger text-xs">${escapeHtml(e.revokedReason)}</div>` : ''}
           <div class="progress-wrap">

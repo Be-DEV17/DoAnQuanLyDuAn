@@ -99,7 +99,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST,
                         "/api/chatbot/message",
                         "/api/chatbot/lead").permitAll()
-                // Online payment gateway callback/return (SRS 2.12)
+                // Omnichannel Webhooks (Facebook Messenger & Zalo OA)
+                .requestMatchers("/api/webhooks/**").permitAll()
+                // Online payment gateway callback/return
                 .requestMatchers("/api/payments/gateway/callback", "/api/payments/gateway/return").permitAll()
                 // Strict role-based admin separation enforced both here and via @PreAuthorize (SRS 1.4.1)
                 .requestMatchers("/api/admin/**").authenticated()

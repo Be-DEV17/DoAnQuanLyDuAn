@@ -11,6 +11,7 @@ import com.yogastudio.modules.cms.SiteContentRepository;
 import com.yogastudio.modules.leads.Lead;
 import com.yogastudio.modules.leads.LeadRepository;
 import com.yogastudio.modules.lms.*;
+import com.yogastudio.modules.omnichannel.SocialChannelLinkService;
 import com.yogastudio.modules.reporting.ReportService;
 import com.yogastudio.security.AuthPrincipal;
 import org.springframework.stereotype.Service;
@@ -44,6 +45,7 @@ public class ChatbotKnowledgeContextService {
     private final ChatSessionRepository chatSessionRepository;
     private final ChatMessageRepository chatMessageRepository;
     private final ReportService reportService;
+    private final SocialChannelLinkService socialLinkService;
 
     public ChatbotKnowledgeContextService(YogaClassRepository yogaClassRepository,
                                           ClassScheduleRepository classScheduleRepository,
@@ -60,7 +62,8 @@ public class ChatbotKnowledgeContextService {
                                           ChatbotFaqRepository faqRepository,
                                           ChatSessionRepository chatSessionRepository,
                                           ChatMessageRepository chatMessageRepository,
-                                          ReportService reportService) {
+                                          ReportService reportService,
+                                          SocialChannelLinkService socialLinkService) {
         this.yogaClassRepository = yogaClassRepository;
         this.classScheduleRepository = classScheduleRepository;
         this.onlineCourseRepository = onlineCourseRepository;
@@ -77,6 +80,7 @@ public class ChatbotKnowledgeContextService {
         this.chatSessionRepository = chatSessionRepository;
         this.chatMessageRepository = chatMessageRepository;
         this.reportService = reportService;
+        this.socialLinkService = socialLinkService;
     }
 
     public record CustomerSnapshot(
@@ -89,6 +93,8 @@ public class ChatbotKnowledgeContextService {
             List<ChatbotFaq> activeFaqs,
             List<CourseEnrollment> myEnrollments,
             List<CourseOrder> myOrders,
+            String facebookUrl,
+            String zaloUrl,
             String promptContext
     ) {}
 
@@ -131,6 +137,9 @@ public class ChatbotKnowledgeContextService {
                 .findBySectionTypeIgnoreCaseAndStatusOrderBySortOrderAscIdAsc("CONTACT_INFO", "PUBLISHED")
                 .stream().findFirst();
         List<ChatbotFaq> faqs = faqRepository.findByActiveTrueOrderByPriorityAscIdAsc();
+        SocialChannelLinkService.SocialLinksDto socialLinks = socialLinkService.getLinks();
+        String facebookUrl = socialLinks.facebookUrl() != null ? socialLinks.facebookUrl() : "";
+        String zaloUrl = socialLinks.zaloUrl() != null ? socialLinks.zaloUrl() : "";
 
         List<CourseEnrollment> myEnrollments = List.of();
         List<CourseOrder> myOrders = List.of();
@@ -198,6 +207,12 @@ public class ChatbotKnowledgeContextService {
         ctx.append("\n[6. THÔNG TIN LIÊN HỆ]\n");
         ctx.append(contact.map(SiteContent::getContent)
                 .orElse("128 Đường Hoa Sứ, Phú Nhuận, TP.HCM | Hotline: 028 3899 6868 | Mở cửa: 05:30 - 21:30")).append("\n");
+        if (!facebookUrl.isBlank()) {
+            ctx.append("- Facebook chính thức (khi khách hỏi Facebook / FB / Fanpage, luôn cung cấp chính xác đường link này): ").append(facebookUrl).append("\n");
+        }
+        if (!zaloUrl.isBlank()) {
+            ctx.append("- Zalo chính thức (khi khách hỏi Zalo / Zalo OA, luôn cung cấp chính xác đường link này): ").append(zaloUrl).append("\n");
+        }
 
         if (!faqs.isEmpty()) {
             ctx.append("\n[7. KHO TRI THỨC FAQ]\n");
@@ -219,7 +234,7 @@ public class ChatbotKnowledgeContextService {
         }
 
         return new CustomerSnapshot(classes, schedules, courses, promotions, instructors, contact,
-                faqs, myEnrollments, myOrders, ctx.toString());
+                faqs, myEnrollments, myOrders, facebookUrl, zaloUrl, ctx.toString());
     }
 
     @Transactional(readOnly = true)
