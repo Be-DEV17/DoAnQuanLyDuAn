@@ -884,14 +884,10 @@
     display: none;
   }
   .floating-cta {
-    bottom: 80px;
-    right: 14px;
+    bottom: 72px;
+    right: 12px;
     padding: 9px 14px;
     font-size: 0.8rem;
-  }
-  .chatbot-fab {
-    right: 14px;
-    bottom: 18px;
   }
   .chatbot-panel {
     right: 10px;
@@ -903,13 +899,87 @@
 }
 
 /* ==========================================================================
-   AI Chatbot Floating Widget (Customer Mode & Admin AI Copilot)
+   AI Chatbot Floating Dock & Quick Social Contact (Facebook / Zalo)
    ========================================================================== */
-.chatbot-fab {
+.chatbot-dock {
   position: fixed;
   right: 22px;
   bottom: 22px;
   z-index: 95;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.social-quick-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  box-shadow: var(--shadow-md);
+  text-decoration: none;
+  transition: transform var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
+  flex-shrink: 0;
+}
+
+.social-quick-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+  color: #fff;
+}
+
+.social-quick-btn.social-fb {
+  background: #1877F2;
+}
+
+.social-quick-btn.social-zalo {
+  background: #0068FF;
+}
+
+.social-quick-btn .zalo-mark {
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.chatbot-social-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: #f5f9f7;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.78rem;
+  color: var(--color-ink-muted);
+}
+
+.chatbot-social-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  font-size: 0.76rem;
+  color: #fff;
+  text-decoration: none;
+}
+
+.chatbot-social-pill.fb {
+  background: #1877F2;
+}
+
+.chatbot-social-pill.zalo {
+  background: #0068FF;
+}
+
+.chatbot-fab {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -1279,4 +1349,120 @@
 @keyframes chatbotPulse {
   0%, 80%, 100% { opacity: 0.35; transform: scale(0.85); }
   40% { opacity: 1; transform: scale(1.1); }
+}
+
+/* Mobile Enhancements (360px - 600px) */
+@media (max-width: 600px) {
+  .header-inner {
+    gap: 8px;
+  }
+  .brand-logo {
+    font-size: 1.04rem;
+    gap: 7px;
+  }
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+  }
+  .header-actions {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .header-actions .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .header-actions .user-pill {
+    padding: 3px;
+    gap: 0;
+  }
+  .header-actions .header-auth-btn {
+    padding: 6px 10px;
+    font-size: 0.78rem;
+    min-height: 36px;
+    white-space: nowrap;
+  }
+  .tabs {
+    display: flex;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 2px;
+  }
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .tab-btn {
+    padding: 10px 14px;
+    font-size: 0.85rem;
+    min-height: 44px;
+    flex-shrink: 0;
+  }
+  .btn {
+    min-height: 42px;
+  }
+  .btn-sm {
+    min-height: 36px;
+    padding: 7px 12px;
+  }
+  .form-control,
+  .form-select,
+  .form-textarea,
+  .chatbot-input {
+    font-size: 16px; /* Prevent iOS Safari zoom on focus */
+  }
+  .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .data-table th,
+  .data-table td {
+    padding: 10px 10px;
+    font-size: 0.82rem;
+  }
+  .modal-backdrop {
+    padding: 12px;
+    align-items: flex-end;
+  }
+  .modal-box {
+    max-width: 100% !important;
+    width: 100%;
+    max-height: 90dvh;
+    border-radius: 18px 18px 12px 12px;
+    padding: 18px 16px;
+  }
+  .chatbot-dock {
+    right: 12px;
+    bottom: 14px;
+    gap: 6px;
+  }
+  .social-quick-btn {
+    width: 38px;
+    height: 38px;
+  }
+  .chatbot-fab {
+    padding: 10px 13px;
+    font-size: 0.82rem;
+  }
+  .chatbot-panel {
+    right: 10px;
+    left: 10px;
+    bottom: 70px;
+    width: auto;
+    max-width: none;
+    max-height: 78dvh;
+  }
+}
+
+@media (max-width: 420px) {
+  .card-body {
+    padding: 14px;
+  }
+  .stat-card {
+    padding: 14px;
+  }
+  .stat-value {
+    font-size: 1.45rem;
+  }
 }

@@ -383,3 +383,26 @@
     position: static;
   }
 }
+
+@media (max-width: 600px) {
+  .admin-header-bar {
+    padding: 20px 0;
+  }
+  .admin-header-bar h1 {
+    font-size: 1.35rem;
+  }
+  .panel-card {
+    padding: 16px 14px;
+  }
+  .portal-nav {
+    display: flex;
+    overflow-x: auto;
+    gap: 6px;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .portal-nav button {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
