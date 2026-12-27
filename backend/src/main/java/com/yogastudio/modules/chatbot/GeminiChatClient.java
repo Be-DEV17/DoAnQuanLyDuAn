@@ -68,7 +68,8 @@ class DefaultGeminiChatClient implements GeminiChatClient {
 
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                log.warn("Gemini API returned HTTP {} — falling back to DB Knowledge Engine", response.statusCode());
+                String apiError = extractErrorSummary(response.body());
+                log.warn("Gemini API returned HTTP {} ({}) — falling back to DB Knowledge Engine", response.statusCode(), apiError);
                 return Optional.empty();
             }
 
@@ -139,5 +140,23 @@ class DefaultGeminiChatClient implements GeminiChatClient {
             }
         }
         return null;
+    }
+
+    private String extractErrorSummary(String body) {
+        if (body == null || body.isBlank()) {
+            return "empty response";
+        }
+        try {
+            JsonNode err = objectMapper.readTree(body).path("error");
+            String status = err.path("status").asText("");
+            String msg = err.path("message").asText("");
+            if (!status.isBlank() || !msg.isBlank()) {
+                String combined = (status + ": " + msg).trim();
+                return combined.length() > 160 ? combined.substring(0, 160) : combined;
+            }
+        } catch (Exception ignored) {
+        }
+        String singleLine = body.replaceAll("\\s+", " ").trim();
+        return singleLine.length() > 160 ? singleLine.substring(0, 160) : singleLine;
     }
 }

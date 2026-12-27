@@ -60,6 +60,11 @@ public class ChatbotDataSeeder implements CommandLineRunner {
                 "thoi han,xem lai,tron doi,bao lau,video",
                 "Tùy từng khóa học Online sẽ có quyền truy cập **Trọn đời (LIFETIME)** hoặc theo số ngày cố định hiển thị rõ trên thẻ thông tin khóa học. Hệ thống tự động lưu tiến độ từng bài học để bạn dễ dàng học tiếp trên mọi thiết bị.",
                 "Khám phá Khóa Online", "courses.html", 6);
+
+        save("GENERAL", "Trang Facebook chính thức của ZenflowYOGA là gì?",
+                "facebook,fb,fanpage,trang facebook,link facebook,page",
+                "Bạn có thể truy cập và nhắn tin trực tiếp qua Facebook chính thức tại: https://www.facebook.com/thanh.phuc.930603",
+                "Mở Facebook chính thức ↗", "https://www.facebook.com/thanh.phuc.930603", 7);
     }
 
     private void save(String category, String question, String keywords, String answer,

@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 @Service
 public class ChatbotService {
@@ -24,6 +25,24 @@ public class ChatbotService {
     private static final Set<String> BACKOFFICE_ROLES = Set.of(
             "ADMIN", "ACCOUNTANT", "COURSE_MANAGER", "CONSULTANT", "CONTENT_EDITOR", "INSTRUCTOR"
     );
+
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("(?i)[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}");
+    private static final Pattern PHONE_PATTERN = Pattern.compile("(?<!\\d)(?:\\+84|0)[35789]\\d{8}(?!\\d)");
+    private static final Pattern ID_CARD_PATTERN = Pattern.compile("(?<!\\d)\\d{9,12}(?!\\d)");
+
+    private static final List<String> HANDOFF_KEYWORDS = List.of(
+            "chấn thương", "chan thuong", "thoát vị", "thoat vi", "phẫu thuật", "phau thuat",
+            "bệnh lý", "benh ly", "đau cấp", "dau cap", "gãy xương", "gay xuong",
+            "khiếu nại", "khieu nai", "phàn nàn", "phan nan", "hoàn tiền", "hoan tien",
+            "gặp nhân viên", "gap nhan vien", "nhân viên hỗ trợ", "nhan vien ho tro",
+            "gặp tư vấn viên", "gap tu van vien", "gặp lễ tân", "gap le tan", "nói chuyện với người"
+    );
+
+    public record ExternalMessageOutcome(
+            ChatSession session,
+            ChatMessage botMessage,
+            boolean handoffRequested
+    ) {}
 
     private final ChatSessionRepository sessionRepository;
     private final ChatMessageRepository messageRepository;
@@ -131,12 +150,21 @@ public class ChatbotService {
 
         if (!fallback.bypassExternalAi() && geminiChatClient.isConfigured()) {
             String systemInstruction = buildCustomerSystemInstruction(snapshot.promptContext());
-            String conversationPrompt = buildConversationPrompt(history, req.message(), req.currentPage());
+            String conversationPrompt = buildConversationPrompt(history, maskSensitiveData(req.message()), req.currentPage());
             Optional<String> aiReply = geminiChatClient.generateReply(systemInstruction, conversationPrompt);
             if (aiReply.isPresent()) {
                 finalReply = aiReply.get();
                 responseSource = "GEMINI_AI";
             }
+        }
+
+        boolean handoff = detectHandoffNeed(req.message());
+        if (handoff) {
+            session.setHandoffRequested(true);
+            if (!"LEAD_CAPTURED".equalsIgnoreCase(session.getStatus())) {
+                session.setStatus("HANDOFF_REQUESTED");
+            }
+            sessionRepository.save(session);
         }
 
         int latencyMs = (int) Math.max(1, (System.nanoTime() - startNs) / 1_000_000L);
@@ -148,7 +176,7 @@ public class ChatbotService {
                 actor != null ? actor.getRole() : "GUEST",
                 toMessageDto(botMsg),
                 fallback.quickReplies(),
-                fallback.showLeadCapture(),
+                fallback.showLeadCapture() || handoff,
                 session.getStatus()
         );
     }
@@ -205,11 +233,10 @@ public class ChatbotService {
         if (ChatSession.MODE_ADMIN.equalsIgnoreCase(session.getAssistantMode())) {
             throw new BusinessException("Phiên hội thoại quản trị không thể truy cập từ kênh khách hàng", HttpStatus.FORBIDDEN);
         }
-        // Protect authenticated user's session from IDOR
+        // Protect authenticated user's session from IDOR (Admin inspects other users' chats via /api/admin/chatbot/sessions/{id})
         if (session.getUserId() != null) {
             boolean isOwner = actor != null && Objects.equals(actor.getId(), session.getUserId());
-            boolean isAdmin = actor != null && "ADMIN".equalsIgnoreCase(actor.getRole());
-            if (!isOwner && !isAdmin) {
+            if (!isOwner) {
                 throw new BusinessException("Bạn không có quyền xem phiên hội thoại của tài khoản khác", HttpStatus.FORBIDDEN);
             }
         }
@@ -267,6 +294,163 @@ public class ChatbotService {
         );
     }
 
+    @Transactional
+    public ExternalMessageOutcome processExternalChannelMessage(String channel,
+                                                                String externalUserId,
+                                                                String visitorName,
+                                                                String messageText) {
+        ensureEnabled();
+        String normChannel = (channel != null && !channel.isBlank())
+                ? channel.trim().toUpperCase(Locale.ROOT)
+                : ChatSession.CHANNEL_MESSENGER;
+        String extId = externalUserId != null ? externalUserId.trim() : "unknown";
+        String text = messageText != null ? messageText.trim() : "";
+        if (text.isBlank()) {
+            throw new BusinessException("Nội dung tin nhắn không được để trống");
+        }
+
+        ChatSession session = sessionRepository
+                .findFirstByChannelIgnoreCaseAndExternalUserIdOrderByLastMessageAtDesc(normChannel, extId)
+                .filter(s -> !"CLOSED".equalsIgnoreCase(s.getStatus()))
+                .orElseGet(() -> {
+                    ChatSession created = new ChatSession();
+                    created.setSessionToken(UUID.randomUUID().toString());
+                    created.setAssistantMode(ChatSession.MODE_CUSTOMER);
+                    created.setChannel(normChannel);
+                    created.setExternalUserId(extId);
+                    created.setActorRole("GUEST");
+                    created.setVisitorName(visitorName != null && !visitorName.isBlank()
+                            ? visitorName.trim()
+                            : (ChatSession.CHANNEL_ZALO_OA.equals(normChannel) ? "Khách Zalo OA" : "Khách Messenger"));
+                    created.setVisitorContact(extId);
+                    created.setStatus("OPEN");
+                    return sessionRepository.save(created);
+                });
+
+        if (visitorName != null && !visitorName.isBlank()
+                && (session.getVisitorName() == null || session.getVisitorName().startsWith("Khách "))) {
+            session.setVisitorName(visitorName.trim());
+            sessionRepository.save(session);
+        }
+
+        List<ChatMessage> history = messageRepository.findBySessionIdOrderByCreatedAtAscIdAsc(session.getId());
+        saveUserMessage(session, text);
+
+        long startNs = System.nanoTime();
+        boolean handoff = detectHandoffNeed(text);
+        String finalReply;
+        String responseSource = "DB_KNOWLEDGE_ENGINE";
+        String intent;
+        List<ChatbotDtos.RecommendedItem> items = List.of();
+
+        if (handoff) {
+            session.setHandoffRequested(true);
+            session.setStatus("HANDOFF_REQUESTED");
+            sessionRepository.save(session);
+            intent = "STAFF_HANDOFF";
+            responseSource = "SYSTEM";
+            finalReply = "Cảm ơn bạn đã chia sẻ với ZenflowYOGA. Với yêu cầu cần tư vấn chuyên sâu hoặc hỗ trợ trực tiếp này, hệ thống đã chuyển hội thoại sang nhân viên phụ trách. Tư vấn viên sẽ phản hồi bạn ngay trong giây lát; bạn có thể để lại SĐT và khung giờ thuận tiện nhé!";
+        } else {
+            ChatbotKnowledgeContextService.CustomerSnapshot snapshot = contextService.loadCustomerSnapshot(null);
+            ChatbotFallbackEngine.EngineResult fallback = fallbackEngine.buildCustomerReply(text, null, snapshot);
+            finalReply = fallback.replyText();
+            intent = fallback.intent();
+            items = fallback.recommendedItems();
+
+            if (!fallback.bypassExternalAi() && geminiChatClient.isConfigured()) {
+                String systemInstruction = buildCustomerSystemInstruction(snapshot.promptContext());
+                String conversationPrompt = buildConversationPrompt(history, maskSensitiveData(text), normChannel);
+                Optional<String> aiReply = geminiChatClient.generateReply(systemInstruction, conversationPrompt);
+                if (aiReply.isPresent()) {
+                    finalReply = aiReply.get();
+                    responseSource = "GEMINI_AI";
+                }
+            }
+        }
+
+        int latencyMs = (int) Math.max(1, (System.nanoTime() - startNs) / 1_000_000L);
+        ChatMessage botMsg = saveBotMessage(session, finalReply, intent, responseSource, items, latencyMs);
+        return new ExternalMessageOutcome(session, botMsg, handoff);
+    }
+
+    @Transactional
+    public ChatbotDtos.ChatMessageDto replyAsStaff(AuthPrincipal actor, Long sessionId, String replyText) {
+        requireBackofficeActor(actor);
+        ChatSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiên hội thoại"));
+        String clean = replyText != null ? replyText.trim() : "";
+        if (clean.isBlank()) {
+            throw new BusinessException("Nội dung phản hồi không được để trống");
+        }
+        session.setAssignedStaffId(actor.getId());
+        if ("HANDOFF_REQUESTED".equalsIgnoreCase(session.getStatus())) {
+            session.setStatus("STAFF_HANDLING");
+        }
+        session.setHandoffRequested(false);
+        sessionRepository.save(session);
+
+        ChatMessage msg = new ChatMessage();
+        msg.setSessionId(session.getId());
+        msg.setSender("STAFF");
+        msg.setContent("[" + actor.getFullName() + "] " + clean);
+        msg.setIntent("STAFF_REPLY");
+        msg.setResponseSource("STAFF");
+        msg.setLatencyMs(1);
+        msg = messageRepository.save(msg);
+
+        session.setMessageCount((session.getMessageCount() == null ? 0 : session.getMessageCount()) + 1);
+        session.setLastMessageAt(LocalDateTime.now());
+        sessionRepository.save(session);
+
+        auditLogService.record(actor, "CHATBOT_STAFF_REPLY", "CHAT_SESSION", session.getId(),
+                "Nhân viên phản hồi hội thoại kênh " + session.getChannel());
+        return toMessageDto(msg);
+    }
+
+    @Transactional
+    public ChatbotDtos.SessionSummaryDto updateHandoff(AuthPrincipal actor, Long sessionId, Boolean assignToMe, String newStatus) {
+        requireBackofficeActor(actor);
+        ChatSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiên hội thoại"));
+        if (Boolean.TRUE.equals(assignToMe)) {
+            session.setAssignedStaffId(actor.getId());
+            session.setHandoffRequested(false);
+            if (newStatus == null || newStatus.isBlank()) {
+                session.setStatus("STAFF_HANDLING");
+            }
+        }
+        if (newStatus != null && !newStatus.isBlank()) {
+            String st = newStatus.trim().toUpperCase(Locale.ROOT);
+            session.setStatus(st);
+            if ("CLOSED".equals(st) || "RESOLVED".equals(st) || "OPEN".equals(st)) {
+                session.setHandoffRequested(false);
+            }
+        }
+        session = sessionRepository.save(session);
+        auditLogService.record(actor, "UPDATE_CHAT_HANDOFF", "CHAT_SESSION", session.getId(),
+                "Cập nhật trạng thái hội thoại #" + session.getId() + " -> " + session.getStatus());
+        return toSessionSummary(session);
+    }
+
+    public String maskSensitiveData(String text) {
+        if (text == null || text.isBlank()) return "";
+        String masked = EMAIL_PATTERN.matcher(text).replaceAll("[EMAIL_AN_DANH]");
+        masked = PHONE_PATTERN.matcher(masked).replaceAll("[SDT_AN_DANH]");
+        masked = ID_CARD_PATTERN.matcher(masked).replaceAll("[MA_SO_AN_DANH]");
+        return masked;
+    }
+
+    public boolean detectHandoffNeed(String text) {
+        if (text == null || text.isBlank()) return false;
+        String lower = text.toLowerCase(Locale.ROOT);
+        for (String kw : HANDOFF_KEYWORDS) {
+            if (lower.contains(kw)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // ==================== BACKOFFICE MANAGEMENT ====================
 
     @Transactional(readOnly = true)
@@ -288,6 +472,8 @@ public class ChatbotService {
     public List<ChatbotDtos.SessionSummaryDto> searchSessions(AuthPrincipal actor,
                                                               String assistantMode,
                                                               String status,
+                                                              String channel,
+                                                              Boolean handoffOnly,
                                                               String keyword) {
         boolean isAdmin = actor != null && "ADMIN".equalsIgnoreCase(actor.getRole());
         String kw = keyword != null ? keyword.trim().toLowerCase(Locale.ROOT) : null;
@@ -301,10 +487,16 @@ public class ChatbotService {
                         || assistantMode.equalsIgnoreCase(s.getAssistantMode()))
                 .filter(s -> status == null || status.isBlank()
                         || status.equalsIgnoreCase(s.getStatus()))
+                .filter(s -> channel == null || channel.isBlank()
+                        || channel.equalsIgnoreCase(s.getChannel()))
+                .filter(s -> !Boolean.TRUE.equals(handoffOnly)
+                        || s.isHandoffRequested()
+                        || "HANDOFF_REQUESTED".equalsIgnoreCase(s.getStatus()))
                 .map(this::toSessionSummary)
                 .filter(dto -> kw == null || kw.isBlank()
                         || containsIgnoreCase(dto.visitorName(), kw)
                         || containsIgnoreCase(dto.visitorContact(), kw)
+                        || containsIgnoreCase(dto.externalUserId(), kw)
                         || containsIgnoreCase(dto.sessionToken(), kw)
                         || containsIgnoreCase(dto.lastMessagePreview(), kw))
                 .toList();
@@ -515,7 +707,9 @@ public class ChatbotService {
         String preview = msgs.isEmpty() ? "" : msgs.get(msgs.size() - 1).getContent();
         if (preview.length() > 110) preview = preview.substring(0, 109) + "…";
         return new ChatbotDtos.SessionSummaryDto(
-                s.getId(), s.getSessionToken(), s.getAssistantMode(), s.getUserId(), s.getActorRole(),
+                s.getId(), s.getSessionToken(), s.getAssistantMode(),
+                s.getChannel(), s.getExternalUserId(), s.isHandoffRequested(), s.getAssignedStaffId(),
+                s.getUserId(), s.getActorRole(),
                 s.getVisitorName(), s.getVisitorContact(), s.getStatus(), s.getLeadId(),
                 s.getMessageCount(), preview, s.getCreatedAt(), s.getLastMessageAt()
         );
@@ -526,7 +720,9 @@ public class ChatbotService {
                 .findBySessionIdOrderByCreatedAtAscIdAsc(s.getId())
                 .stream().map(this::toMessageDto).toList();
         return new ChatbotDtos.SessionDetailDto(
-                s.getId(), s.getSessionToken(), s.getAssistantMode(), s.getUserId(), s.getActorRole(),
+                s.getId(), s.getSessionToken(), s.getAssistantMode(),
+                s.getChannel(), s.getExternalUserId(), s.isHandoffRequested(), s.getAssignedStaffId(),
+                s.getUserId(), s.getActorRole(),
                 s.getVisitorName(), s.getVisitorContact(), s.getStatus(), s.getLeadId(),
                 s.getMessageCount(), s.getCreatedAt(), s.getLastMessageAt(), msgs
         );
