@@ -1,8 +1,6 @@
 package com.yogastudio;
 
 import com.yogastudio.modules.audit.AuditLogService;
-import com.yogastudio.modules.auth.User;
-import com.yogastudio.modules.auth.UserRepository;
 import com.yogastudio.security.AuthPrincipal;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,7 +22,6 @@ class CoreHealthAndAuditIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private AuditLogService auditLogService;
-    @Autowired private UserRepository userRepository;
 
     @Test
     void healthAndOpenApiDocsArePubliclyAccessible() throws Exception {
@@ -54,8 +51,7 @@ class CoreHealthAndAuditIntegrationTest {
     @Test
     @WithMockUser(username = "admin@yogadaily.vn", roles = {"ADMIN"})
     void adminCanViewRecordedAuditLogs() throws Exception {
-        User admin = userRepository.findByEmailIgnoreCase("admin@yogadaily.vn").orElseThrow();
-        AuthPrincipal actor = new AuthPrincipal(admin);
+        AuthPrincipal actor = new AuthPrincipal(1L, "admin@yogadaily.vn", "ADMIN");
         auditLogService.record(actor, "CORE_INIT_TEST", "SYSTEM", "1", "Kiểm thử ghi nhật ký hệ thống");
 
         mockMvc.perform(get("/api/admin/audit-logs?entityType=SYSTEM"))

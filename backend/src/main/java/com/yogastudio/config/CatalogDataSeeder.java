@@ -5,6 +5,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,17 +21,20 @@ public class CatalogDataSeeder implements CommandLineRunner {
     private static final Logger log = LoggerFactory.getLogger(CatalogDataSeeder.class);
 
     private final AppProperties appProperties;
+    private final Environment environment;
     private final InstructorRepository instructorRepository;
     private final YogaClassRepository yogaClassRepository;
     private final ClassScheduleRepository scheduleRepository;
     private final PromotionRepository promotionRepository;
 
     public CatalogDataSeeder(AppProperties appProperties,
+                             Environment environment,
                              InstructorRepository instructorRepository,
                              YogaClassRepository yogaClassRepository,
                              ClassScheduleRepository scheduleRepository,
                              PromotionRepository promotionRepository) {
         this.appProperties = appProperties;
+        this.environment = environment;
         this.instructorRepository = instructorRepository;
         this.yogaClassRepository = yogaClassRepository;
         this.scheduleRepository = scheduleRepository;
@@ -68,10 +73,11 @@ public class CatalogDataSeeder implements CommandLineRunner {
                 "Không được phép hiển thị ra API công khai.", hlv3, "DRAFT");
 
         LocalDate today = LocalDate.now();
-        createSchedule(cls1, hlv1, today.plusDays(1), LocalTime.of(7, 0), LocalTime.of(8, 0), "Cơ sở Quận 1 - Phòng Sen", "OFFLINE", 20, 12, "OPEN", "Khai giảng tuần này");
-        createSchedule(cls2, hlv2, today.plusDays(2), LocalTime.of(18, 0), LocalTime.of(19, 15), "Cơ sở Quận 1 - Phòng Bình An", "OFFLINE", 15, 15, "FULL", "Lớp đã đủ chỗ");
-        createSchedule(cls3, hlv1, today.plusDays(5), LocalTime.of(8, 30), LocalTime.of(11, 30), "Cơ sở Quận 3 - Hội trường Lớn", "HYBRID", 25, 10, "OPEN", "Lịch khai giảng khóa mới");
-        createSchedule(cls1, hlv3, today.minusDays(2), LocalTime.of(17, 30), LocalTime.of(18, 30), "Cơ sở Quận 1 - Phòng Sen", "OFFLINE", 20, 18, "EXPIRED", "Buổi đã diễn ra");
+        boolean isTestProfile = environment.acceptsProfiles(Profiles.of("test"));
+        createSchedule(cls1, hlv1, today.plusDays(1), LocalTime.of(7, 0), LocalTime.of(8, 0), "Cơ sở Quận 1 - Phòng Sen", "OFFLINE", 20, isTestProfile ? 12 : 0, "OPEN", "Khai giảng tuần này");
+        createSchedule(cls2, hlv2, today.plusDays(2), LocalTime.of(18, 0), LocalTime.of(19, 15), "Cơ sở Quận 1 - Phòng Bình An", "OFFLINE", 15, isTestProfile ? 15 : 0, isTestProfile ? "FULL" : "OPEN", isTestProfile ? "Lớp đã đủ chỗ" : "Sẵn sàng nhận đăng ký");
+        createSchedule(cls3, hlv1, today.plusDays(5), LocalTime.of(8, 30), LocalTime.of(11, 30), "Cơ sở Quận 3 - Hội trường Lớn", "HYBRID", 25, isTestProfile ? 10 : 0, "OPEN", "Lịch khai giảng khóa mới");
+        createSchedule(cls1, hlv3, today.minusDays(2), LocalTime.of(17, 30), LocalTime.of(18, 30), "Cơ sở Quận 1 - Phòng Sen", "OFFLINE", 20, isTestProfile ? 18 : 0, "EXPIRED", "Buổi đã diễn ra");
 
         if (promotionRepository.count() == 0) {
             Promotion p1 = new Promotion();
