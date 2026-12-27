@@ -9,11 +9,12 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin")
-@Tag(name = "08. Quản trị Lớp trực tiếp, Lịch tập, HLV & Ưu đãi (SRS 1.3.23, 1.3.25, 2.17)")
+@Tag(name = "08. Quản trị Lớp trực tiếp, Lịch tập, Đăng ký & Ưu đãi")
 public class AdminCatalogController {
 
     private final CatalogService catalogService;
@@ -83,6 +84,62 @@ public class AdminCatalogController {
     @Operation(summary = "Danh sách toàn bộ lịch tập / lịch khai giảng")
     public ApiResponse<List<CatalogDtos.ScheduleDto>> listAllSchedules() {
         return ApiResponse.ok(catalogService.listAllSchedules());
+    }
+
+    @GetMapping("/registrations")
+    @PreAuthorize("hasAnyRole('CONSULTANT','COURSE_MANAGER','ACCOUNTANT','ADMIN')")
+    @Operation(summary = "Danh sách đăng ký lớp tập trung đa kênh (lọc theo lớp, HLV, kênh, trạng thái, ngày)")
+    public ApiResponse<List<CatalogDtos.AdminClassRegistrationDto>> listAllRegistrations(
+            @RequestParam(required = false) Long classId,
+            @RequestParam(required = false) Long scheduleId,
+            @RequestParam(required = false) Long instructorId,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String paymentStatus,
+            @RequestParam(required = false) String channel,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) LocalDate fromDate,
+            @RequestParam(required = false) LocalDate toDate) {
+        return ApiResponse.ok(catalogService.listAdminRegistrations(
+                classId, scheduleId, instructorId, status, paymentStatus, channel, keyword, fromDate, toDate));
+    }
+
+    @PostMapping("/registrations")
+    @PreAuthorize("hasAnyRole('CONSULTANT','COURSE_MANAGER','ADMIN')")
+    @Operation(summary = "Nhân viên đăng ký lớp trực tiếp cho hội viên (từ quầy hoặc hội thoại Messenger/Zalo)")
+    public ApiResponse<CatalogDtos.AdminClassRegistrationDto> staffCreateRegistration(
+            @AuthenticationPrincipal AuthPrincipal actor,
+            @Valid @RequestBody CatalogDtos.StaffCreateRegistrationRequest req) {
+        return ApiResponse.ok(catalogService.staffCreateRegistration(actor, req), "Đăng ký lớp cho hội viên thành công");
+    }
+
+    @PatchMapping("/registrations/{id}/confirm")
+    @PreAuthorize("hasAnyRole('CONSULTANT','COURSE_MANAGER','ACCOUNTANT','ADMIN')")
+    @Operation(summary = "Nhân viên xác nhận thanh toán và giữ chỗ đăng ký lớp")
+    public ApiResponse<CatalogDtos.AdminClassRegistrationDto> staffConfirmRegistration(
+            @AuthenticationPrincipal AuthPrincipal actor,
+            @PathVariable Long id,
+            @RequestBody(required = false) CatalogDtos.StaffConfirmRegistrationRequest req) {
+        return ApiResponse.ok(catalogService.staffConfirmRegistration(actor, id, req), "Đã xác nhận đăng ký lớp");
+    }
+
+    @PatchMapping("/registrations/{id}/cancel")
+    @PreAuthorize("hasAnyRole('CONSULTANT','COURSE_MANAGER','ACCOUNTANT','ADMIN')")
+    @Operation(summary = "Nhân viên hủy đăng ký lớp và đồng bộ lại chỗ trống ngay lập tức")
+    public ApiResponse<CatalogDtos.AdminClassRegistrationDto> staffCancelRegistration(
+            @AuthenticationPrincipal AuthPrincipal actor,
+            @PathVariable Long id,
+            @RequestBody(required = false) CatalogDtos.StaffCancelRegistrationRequest req) {
+        return ApiResponse.ok(catalogService.staffCancelRegistration(actor, id, req), "Đã hủy đăng ký và mở lại chỗ trống");
+    }
+
+    @PatchMapping("/registrations/{id}/switch-schedule")
+    @PreAuthorize("hasAnyRole('CONSULTANT','COURSE_MANAGER','ADMIN')")
+    @Operation(summary = "Nhân viên đổi lịch lớp cho hội viên (đồng bộ chỗ trống cả 2 lịch)")
+    public ApiResponse<CatalogDtos.AdminClassRegistrationDto> staffSwitchSchedule(
+            @AuthenticationPrincipal AuthPrincipal actor,
+            @PathVariable Long id,
+            @Valid @RequestBody CatalogDtos.SwitchScheduleRequest req) {
+        return ApiResponse.ok(catalogService.staffSwitchSchedule(actor, id, req), "Đã đổi lịch học thành công");
     }
 
     @PostMapping("/schedules")

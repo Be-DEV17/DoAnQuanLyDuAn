@@ -13,16 +13,19 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/notifications")
-@Tag(name = "10. Thông báo & Nhật ký Email (SRS 2.4, 2.5, 2.14)")
+@Tag(name = "10. Thông báo, Nhắc lịch học & Nhật ký Email")
 public class NotificationController {
 
     private final NotificationService notificationService;
     private final EmailLogRepository emailLogRepository;
+    private final ClassReminderScheduler reminderScheduler;
 
     public NotificationController(NotificationService notificationService,
-                                  EmailLogRepository emailLogRepository) {
+                                  EmailLogRepository emailLogRepository,
+                                  ClassReminderScheduler reminderScheduler) {
         this.notificationService = notificationService;
         this.emailLogRepository = emailLogRepository;
+        this.reminderScheduler = reminderScheduler;
     }
 
     @GetMapping("/my")
@@ -48,12 +51,22 @@ public class NotificationController {
     }
 
     @GetMapping("/emails")
-    @PreAuthorize("hasAnyRole('ADMIN','CONSULTANT','ACCOUNTANT')")
-    @Operation(summary = "Nhân sự xem nhật ký email (7 ngày miễn phí, cấp quyền, khôi phục mật khẩu)")
+    @PreAuthorize("hasAnyRole('ADMIN','CONSULTANT','ACCOUNTANT','COURSE_MANAGER')")
+    @Operation(summary = "Xem nhật ký gửi email tự động (xác nhận đăng ký, đổi/hủy lớp, nhắc lịch, kích hoạt khóa)")
     public ApiResponse<List<EmailLog>> listEmailLogs(@RequestParam(required = false) String email) {
         List<EmailLog> logs = (email != null && !email.isBlank())
                 ? emailLogRepository.findByRecipientEmailIgnoreCaseOrderBySentAtDesc(email.trim())
                 : emailLogRepository.findTop50ByOrderBySentAtDesc();
         return ApiResponse.ok(logs);
+    }
+
+    @PostMapping("/reminders/run-now")
+    @PreAuthorize("hasAnyRole('ADMIN','CONSULTANT','COURSE_MANAGER')")
+    @Operation(summary = "Chạy gửi email & thông báo nhắc lịch cho các buổi tập sắp diễn ra")
+    public ApiResponse<Map<String, Object>> runRemindersNow(
+            @RequestParam(defaultValue = "48") int hoursAhead) {
+        int sent = reminderScheduler.dispatchUpcomingClassReminders(hoursAhead);
+        return ApiResponse.ok(Map.of("sentCount", sent, "hoursAhead", hoursAhead),
+                sent > 0 ? "Đã gửi " + sent + " thông báo nhắc lịch học" : "Không có buổi tập nào cần nhắc thêm trong khung giờ này");
     }
 }
